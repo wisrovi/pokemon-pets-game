@@ -175,6 +175,7 @@ func NewArenaEngine(hostName string) *ArenaEngine {
 			{id: "m1", offsetX: -68, offsetY: -10, kind: "brown"},
 			{id: "m2", offsetX: -42, offsetY: -56, kind: "green"},
 			{id: "m3", offsetX: -84, offsetY: 30, kind: "red"},
+			{id: "m4", offsetX: -28, offsetY: 44, kind: "boss_evo"},
 		},
 		players: make(map[string]*fighter),
 		phase:   "warm_up",
@@ -218,15 +219,58 @@ func (e *ArenaEngine) GetMode() string {
 	return e.mode
 }
 
+var bossRoster = []struct {
+	specie  string
+	element string
+	pet     string
+}{
+	{"charmander", "fire", "shinx"},
+	{"pikachu", "electric", "eevee"},
+	{"bulbasaur", "grass", "togepi"},
+	{"squirtle", "water", "mudkip"},
+	{"chimchar", "fire", "tepig"},
+	{"gastly", "dark", "eevee"},
+	{"riolu", "fighting", "shinx"},
+	{"shinx", "electric", "togepi"},
+	{"mudkip", "water", "oshawott"},
+}
+
 func (e *ArenaEngine) spawnBossLocked() {
-	hp := 240 + len(e.players)*40
+	used := make(map[string]bool, len(e.players)*2)
+	for _, f := range e.players {
+		sp := strings.ToLower(f.specie)
+		used[sp] = true
+		if nxt, ok := evolveMap[sp]; ok {
+			used[nxt] = true
+			if nxt2, ok2 := evolveMap[nxt]; ok2 {
+				used[nxt2] = true
+			}
+		}
+	}
+	candidates := make([]int, 0, len(bossRoster))
+	for i, cand := range bossRoster {
+		nxt := evolveMap[cand.specie]
+		nxt2 := evolveMap[nxt]
+		if !used[cand.specie] && !used[nxt] && !used[nxt2] {
+			candidates = append(candidates, i)
+		}
+	}
+	var spec, elem, pet string
+	if len(candidates) > 0 {
+		pick := bossRoster[candidates[e.rng.Intn(len(candidates))]]
+		spec, elem, pet = pick.specie, pick.element, pick.pet
+	} else {
+		spec, elem, pet = "zoroark_hisui", "dragon", "shinx"
+	}
+
+	hp := 550 + len(e.players)*320
 	bx := types.ArenaWidth / 2
 	by := types.ArenaHeight / 2
 	e.boss = &bossFighter{
 		id:        "boss_1",
-		name:      "GUARDIAN",
-		specie:    "zoroark_hisui",
-		element:   "dragon",
+		name:      strings.ToUpper(spec),
+		specie:    spec,
+		element:   elem,
 		x:         bx,
 		y:         by,
 		facingX:   1,
@@ -235,10 +279,29 @@ func (e *ArenaEngine) spawnBossLocked() {
 		aiTimer:   1.6,
 		aiState:   "fight",
 		petActive: len(e.players) == 0,
-		petSpecie: "shinx",
+		petSpecie: pet,
 		petX:      bx - 42,
 		petY:      by + 16,
 	}
+}
+
+func (e *ArenaEngine) evolveBossLocked(b *bossFighter) bool {
+	if b == nil {
+		return false
+	}
+	next, ok := evolveMap[b.specie]
+	if !ok {
+		return false
+	}
+	b.specie = next
+	b.name = strings.ToUpper(next)
+	b.maxHP += 220
+	b.hp = min(b.maxHP, b.hp+180)
+	b.vz = 340
+	b.actionText = "EVOLVED -> " + strings.ToUpper(next) + "!"
+	b.actionTimer = 2.4
+	e.emit("evolution", b.actionText, b.element, b.x, b.y-40, 0)
+	return true
 }
 
 // MoveHouse relocates the Boss Minicasa anywhere on screen so it never blocks the user.
@@ -621,7 +684,7 @@ func (e *ArenaEngine) TriggerAttack(id string) bool {
 
 	// If player is standing on an active dirt mound near the Minicasa and digCD == 0, excavate player-only loot!
 	for _, m := range e.mounds {
-		if m.respawnTimer > 0 {
+		if m.respawnTimer > 0 || m.kind == "boss_evo" {
 			continue
 		}
 		mx := e.house.x + m.offsetX
@@ -730,20 +793,25 @@ func (e *ArenaEngine) TriggerUltimate(id string) bool {
 var evolveMap = map[string]string{
 	"pichu":       "pikachu",
 	"pikachu":     "raichu",
-	"charmander":  "charizard",
+	"charmander":  "charmeleon",
 	"charmeleon":  "charizard",
-	"squirtle":    "blastoise",
+	"squirtle":    "wartortle",
 	"wartortle":   "blastoise",
-	"bulbasaur":   "venusaur",
+	"bulbasaur":   "ivysaur",
 	"ivysaur":     "venusaur",
+	"chimchar":    "monferno",
+	"monferno":    "infernape",
+	"gastly":      "haunter",
+	"haunter":     "gengar",
+	"riolu":       "lucario",
 	"eevee":       "sylveon",
-	"torchic":     "blaziken",
+	"torchic":     "combusken",
 	"combusken":   "blaziken",
-	"mudkip":      "swampert",
+	"mudkip":      "marshtomp",
 	"marshtomp":   "swampert",
-	"treecko":     "sceptile",
+	"treecko":     "grovyle",
 	"grovyle":     "sceptile",
-	"shinx":       "luxray",
+	"shinx":       "luxio",
 	"luxio":       "luxray",
 	"togepi":      "togetic",
 	"snivy":       "servine",
@@ -1234,6 +1302,12 @@ func (e *ArenaEngine) stepBossLocked(dt float64) {
 				if m.respawnTimer > 0 {
 					continue
 				}
+				if b.digTarget == "evolve" && m.kind != "boss_evo" {
+					continue
+				}
+				if b.digTarget != "evolve" && m.kind == "boss_evo" {
+					continue
+				}
 				mx := e.house.x + m.offsetX
 				my := e.house.y + m.offsetY
 				if d := math.Hypot(mx-b.x, my-b.y); d < bestM {
@@ -1285,11 +1359,20 @@ func (e *ArenaEngine) stepBossLocked(dt float64) {
 			case "mushroom":
 				b.mushroomTimer = 180.0 // 3 minutes giant + defense
 				b.vz = 320
-				b.actionText = "GIANT MUSHROOM!"
+				if !e.evolveBossLocked(b) {
+					b.actionText = "GIANT MUSHROOM!"
+				}
 			case "flower":
 				b.flowerTimer = 30.0 // 30s fire power
 				b.vz = 320
-				b.actionText = "FIRE FLOWER!"
+				if !e.evolveBossLocked(b) {
+					b.actionText = "FIRE FLOWER!"
+				}
+			case "evolve":
+				b.vz = 360
+				if !e.evolveBossLocked(b) {
+					b.actionText = "MAX POWER!"
+				}
 			case "medicine":
 				heal := b.maxHP * 30 / 100
 				b.hp = min(b.maxHP, b.hp+heal)
@@ -1314,6 +1397,11 @@ func (e *ArenaEngine) stepBossLocked(dt float64) {
 			b.aiState = "go_dig"
 			b.digTarget = "flower"
 			b.actionText = "GETTING POWER!"
+			b.actionTimer = 1.5
+		} else if _, canEvo := evolveMap[b.specie]; canEvo && b.hp < b.maxHP*70/100 {
+			b.aiState = "go_dig"
+			b.digTarget = "evolve"
+			b.actionText = "BOSS EVOLVING!"
 			b.actionTimer = 1.5
 		} else if b.hp < b.maxHP*85/100 && b.mushroomTimer <= 0 {
 			b.aiState = "go_dig"
@@ -1414,7 +1502,7 @@ func (e *ArenaEngine) stepProjectilesLocked(dt float64) {
 				hit = true
 				dmg := p.damage
 				if e.boss.mushroomTimer > 0 {
-					dmg = max(1, int(float64(dmg)*0.65)) // Mushroom defense reduction
+					dmg = max(1, int(float64(dmg)*0.45)) // 55% Mushroom defense reduction
 				}
 				e.boss.hp = max(0, e.boss.hp-dmg)
 				e.boss.hitFlashTimer = 0.16
@@ -1641,7 +1729,7 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		nearKind := ""
 		if f.digCD <= 0 {
 			for _, m := range e.mounds {
-				if m.respawnTimer > 0 {
+				if m.respawnTimer > 0 || m.kind == "boss_evo" {
 					continue
 				}
 				mx := e.house.x + m.offsetX
