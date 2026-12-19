@@ -36,18 +36,26 @@
         <img src="assets/icon.jpg" alt="wPokemon Kids Arena" class="brand-icon" />
         <span>wPokemon Kids Arena</span>
       </a>
-      <nav class="nav">
-        <a href="#playable-arena" data-en="Try Live" data-es="Probar Arena">Try Live</a>
+      <nav class="nav" id="mainNav">
+        <a href="#playable-arena" data-en="Desktop Preview" data-es="Vista Escritorio">Desktop Preview</a>
         <a href="#web-controller" data-en="Web Controller" data-es="Mando Web">Web Controller</a>
         <a href="#pokedex" data-en="24 Heroes" data-es="24 Héroes">24 Heroes</a>
         <a href="#videos" data-en="Videos" data-es="Videos">Videos</a>
+        <a href="#parents-faq" data-en="Parents & FAQ" data-es="Padres y FAQ">Parents & FAQ</a>
         <a href="#contact" data-en="Contact" data-es="Contacto">Contact</a>
         <a href="#install" class="btn btn-sm btn-gold" data-en="⬇️ Install" data-es="⬇️ Instalar">⬇️ Install</a>
+        <button id="pwaInstallBtn" class="lang-btn" type="button" hidden data-en="📲 App" data-es="📲 App">📲 App</button>
         <button id="themeToggle" class="lang-btn" type="button" title="Toggle Light/Dark">☀️</button>
         <button id="langToggle" class="lang-btn" type="button">ES</button>
       </nav>
+      <button id="navBurger" class="nav-burger" type="button" aria-label="Menu">☰</button>
+    </div>
+    <div id="swUpdateBanner" class="sw-banner" hidden>
+      <span data-en="✨ New version available!" data-es="✨ ¡Nueva versión disponible!">✨ New version available!</span>
+      <button id="swReloadBtn" class="btn btn-sm btn-gold" type="button" data-en="Refresh" data-es="Actualizar">Refresh</button>
     </div>
   </header>
+  <a href="#install" id="mobileInstallFab" class="mobile-fab btn btn-gold" data-en="⬇️ Install PC + APK" data-es="⬇️ Instalar PC + APK">⬇️ Install PC + APK</a>
 
   <main>
     <!-- HERO -->
@@ -64,6 +72,13 @@
           <div class="hero-actions">
             <a href="#install" class="btn btn-gold btn-lg glow-btn" data-en="⬇️ Install PC Arena + Phone App" data-es="⬇️ Instalar Arena PC + App Móvil">⬇️ Install PC Arena + Phone App</a>
             <a href="#playable-arena" class="btn btn-ghost btn-lg" data-en="🖥️ Preview Desktop Demo" data-es="🖥️ Ver Demo de Escritorio">🖥️ Preview Desktop Demo</a>
+          </div>
+          <div class="trust-strip" data-en="🛡️ 100% Free • Zero Ads • Zero Accounts • Works Offline on Home Wi-Fi" data-es="🛡️ 100% Gratis • Cero Anuncios • Sin Cuentas • Funciona Offline en tu Wi-Fi">
+            🛡️ 100% Free • Zero Ads • Zero Accounts • Works Offline on Home Wi-Fi
+          </div>
+          <div class="hero-mode-pick">
+            <a href="#setup-modes" class="mini-link-btn" data-en="🏠 How to play at home (PC + Phones)" data-es="🏠 Cómo jugar en casa (PC + Móviles)">🏠 How to play at home (PC + Phones)</a>
+            <a href="#setup-modes" class="mini-link-btn" data-en="🚗 Play outdoors (3-Phone Hotspot)" data-es="🚗 Jugar fuera (Hotspot 3 Móviles)">🚗 Play outdoors (3-Phone Hotspot)</a>
           </div>
           <div class="stats-row">
             <div class="stat-pill"><strong>2–10</strong> <span data-en="Players" data-es="Jugadores">Players</span></div>
@@ -156,8 +171,20 @@
 
         <!-- TOP 5 HALL OF FAME -->
         <div class="hof-card reveal" id="leaderboardCard">
-          <h3 data-en="🏆 Hall of Fame — Fastest Boss Victories" data-es="🏆 Salón de la Fama — Victorias Más Rápidas">🏆 Hall of Fame — Fastest Boss Victories</h3>
+          <div class="hof-header">
+            <h3 data-en="🏆 Hall of Fame — Fastest Boss Victories" data-es="🏆 Salón de la Fama — Victorias Más Rápidas">🏆 Hall of Fame — Fastest Boss Victories</h3>
+            <div class="hof-filters">
+              <button class="tab-btn active" id="hofAllBtn" type="button" data-en="All-Time" data-es="Histórico">All-Time</button>
+              <button class="tab-btn" id="hofTodayBtn" type="button" data-en="Today" data-es="Hoy">Today</button>
+            </div>
+          </div>
+          <div id="hofPodium" class="hof-podium"></div>
           <div id="leaderboardList" class="hof-list">Loading Hall of Fame...</div>
+          <div class="share-bar">
+            <a class="mini-link-btn" target="_blank" rel="noopener" href="https://wa.me/?text=https%3A%2F%2Fwpokemon-kids.wisrovi.dev" data-en="💬 Share on WhatsApp" data-es="💬 Compartir en WhatsApp">💬 Share on WhatsApp</a>
+            <a class="mini-link-btn" target="_blank" rel="noopener" href="https://t.me/share/url?url=https%3A%2F%2Fwpokemon-kids.wisrovi.dev" data-en="✈️ Share on Telegram" data-es="✈️ Compartir en Telegram">✈️ Share on Telegram</a>
+            <button id="copySiteLinkBtn" class="mini-link-btn" type="button" data-en="🔗 Copy Website Link" data-es="🔗 Copiar Enlace">🔗 Copy Website Link</button>
+          </div>
         </div>
       </div>
     </section>
@@ -174,7 +201,7 @@
           <div class="wc-setup">
             <input id="wcName" type="text" placeholder="Player Name / Nombre" value="WebKid" maxlength="16" />
             <input id="wcIp" type="text" placeholder="Arena IP (e.g. 192.168.1.50)" value="127.0.0.1" />
-            <select id="wcSpecie">
+            <select id="wcSpecie" aria-label="Choose Pokemon">
               <option value="pikachu">⚡ Pikachu</option>
               <option value="charmander">🔥 Charmander</option>
               <option value="squirtle">💧 Squirtle</option>
@@ -185,6 +212,7 @@
             <button id="wcConnectBtn" class="btn btn-green" type="button" data-en="🔌 Connect to Arena" data-es="🔌 Conectar a la Arena">🔌 Connect to Arena</button>
             <button id="wcFullscreenBtn" class="btn btn-ghost" type="button" data-en="⛶ Fullscreen" data-es="⛶ Pantalla Completa">⛶ Fullscreen</button>
           </div>
+          <div id="wcSpritePicker" class="wc-sprite-picker"></div>
           <div id="wcStatus" class="wc-status" data-en="Disconnected — Enter your Arena LAN IP and tap Connect." data-es="Desconectado — Escribe la IP de tu Arena y pulsa Conectar.">Disconnected — Enter your Arena LAN IP and tap Connect.</div>
           <div id="wcPad" class="wc-pad">
             <div class="dpad">
@@ -226,15 +254,20 @@
         </div>
         <div class="evo-stage reveal" id="evoStage"></div>
 
-        <div class="pokedex-filters reveal" id="pokedexFilters">
-          <button class="tab-btn active" data-elem="all" type="button" data-en="All (24)" data-es="Todos (24)">All (24)</button>
-          <button class="tab-btn" data-elem="electric" type="button">⚡</button>
-          <button class="tab-btn" data-elem="fire" type="button">🔥</button>
-          <button class="tab-btn" data-elem="water" type="button">💧</button>
-          <button class="tab-btn" data-elem="grass" type="button">🌿</button>
-          <button class="tab-btn" data-elem="psychic" type="button">🔮</button>
-          <button class="tab-btn" data-elem="dark" type="button">🌑</button>
-          <button class="tab-btn" data-elem="fighting" type="button">🥊</button>
+        <div class="pokedex-controls reveal">
+          <input id="pokedexSearch" class="mini-trainer-input pokedex-search" type="search" placeholder="Search Pokémon..." aria-label="Search Pokémon" />
+          <div class="pokedex-filters" id="pokedexFilters">
+            <button class="tab-btn active" data-elem="all" type="button" data-en="All (24)" data-es="Todos (24)">All (24)</button>
+            <button class="tab-btn" data-elem="starters" type="button" data-en="⭐ Starters (6)" data-es="⭐ Iniciales (6)">⭐ Starters (6)</button>
+            <button class="tab-btn" data-elem="unlockables" type="button" data-en="🔓 Unlockables (18)" data-es="🔓 Desbloqueables (18)">🔓 Unlockables (18)</button>
+            <button class="tab-btn" data-elem="electric" type="button">⚡</button>
+            <button class="tab-btn" data-elem="fire" type="button">🔥</button>
+            <button class="tab-btn" data-elem="water" type="button">💧</button>
+            <button class="tab-btn" data-elem="grass" type="button">🌿</button>
+            <button class="tab-btn" data-elem="psychic" type="button">🔮</button>
+            <button class="tab-btn" data-elem="dark" type="button">🌑</button>
+            <button class="tab-btn" data-elem="fighting" type="button">🥊</button>
+          </div>
         </div>
         <div class="pokedex-grid reveal" id="pokedexGrid"></div>
       </div>
@@ -278,25 +311,49 @@
       <div class="container">
         <h2 class="section-title reveal" data-en="📱 Inside the App & Real Transparent Overlay" data-es="📱 Por Dentro: App Android y Overlay Transparente">📱 Inside the App & Real Transparent Overlay</h2>
         <div class="triptych-card reveal">
-          <img src="media/android_triptych.png" alt="Android App 3 Screens: Splash, Lobby, Controller" />
+          <img src="media/android_triptych.png" class="lightbox-img" loading="lazy" decoding="async" alt="Android App 3 Screens: Splash, Lobby, Controller" />
         </div>
 
         <div class="dual-gifs reveal" style="margin-top: 26px;">
           <div class="gif-card spotlight">
-            <img src="media/arena_minicasa.png" alt="Transparent Overlay with Minicasa & 4 Mounds" />
+            <img src="media/arena_minicasa.png" class="lightbox-img" loading="lazy" decoding="async" alt="Transparent Overlay with Minicasa & 4 Mounds" />
             <div class="gif-cap" data-en="🏠 Transparent Overlay over Desktop: Minicasa & 4 Mounds" data-es="🏠 Overlay Transparente sobre Escritorio: Minicasa y 4 Montículos">🏠 Transparent Overlay over Desktop: Minicasa & 4 Mounds</div>
           </div>
           <div class="gif-card spotlight">
-            <img src="media/arena_boss_4x.png" alt="4x Giant Evolving Boss vs 4 Players" />
+            <img src="media/arena_boss_4x.png" class="lightbox-img" loading="lazy" decoding="async" alt="4x Giant Evolving Boss vs 4 Players" />
             <div class="gif-cap" data-en="👹 4x Giant Evolving Boss vs 76px Players" data-es="👹 Boss Gigante 4x Evolucionado vs Jugadores 76px">👹 4x Giant Evolving Boss vs 76px Players</div>
           </div>
           <div class="gif-card spotlight">
-            <img src="media/hook_1_tap_to_battle.gif" alt="4-Player Live Brawl GIF" />
+            <img src="media/hook_1_tap_to_battle.gif" class="lightbox-img" loading="lazy" decoding="async" alt="4-Player Live Brawl GIF" />
             <div class="gif-cap" data-en="⚔️ 4-Player Simultaneous LAN Brawl (GIF)" data-es="⚔️ Pelea Simultánea de 4 Jugadores (GIF)">⚔️ 4-Player Simultaneous LAN Brawl (GIF)</div>
           </div>
           <div class="gif-card spotlight">
-            <img src="media/hook_2_boss_evolution.gif" alt="Boss Evolution & 4x Mushroom GIF" />
+            <img src="media/hook_2_boss_evolution.gif" class="lightbox-img" loading="lazy" decoding="async" alt="Boss Evolution & 4x Mushroom GIF" />
             <div class="gif-cap" data-en="🧬 Boss Evolution + 4x Giant Mushroom (GIF)" data-es="🧬 Evolución del Boss + Hongo Gigante 4x (GIF)">🧬 Boss Evolution + 4x Giant Mushroom (GIF)</div>
+          </div>
+        </div>
+
+        <!-- 4 MOUNDS + LIVING MINICASA GUIDE -->
+        <div class="mounds-grid reveal" style="margin-top: 28px;">
+          <div class="mound-card spotlight">
+            <span class="mound-dot" style="background:#22c55e"></span>
+            <h4 data-en="🌿 Green Mound" data-es="🌿 Montículo Verde">🌿 Green Mound</h4>
+            <p data-en="Dig to recover hearts & heal HP mid-battle." data-es="Excava para recuperar corazones y curar vida.">Dig to recover hearts & heal HP mid-battle.</p>
+          </div>
+          <div class="mound-card spotlight">
+            <span class="mound-dot" style="background:#d97706"></span>
+            <h4 data-en="⚡ Brown Mound" data-es="⚡ Montículo Marrón">⚡ Brown Mound</h4>
+            <p data-en="Dig for instant Fury charge to unleash SUPER!" data-es="Excava para cargar Furia y lanzar ¡SÚPER!">Dig for instant Fury charge to unleash SUPER!</p>
+          </div>
+          <div class="mound-card spotlight">
+            <span class="mound-dot" style="background:#ef4444"></span>
+            <h4 data-en="💎 Red Mound" data-es="💎 Montículo Rojo">💎 Red Mound</h4>
+            <p data-en="Dig Evolution Stones to evolve your starter!" data-es="Excava Piedras Evolutivas para evolucionar.">Dig Evolution Stones to evolve your starter!</p>
+          </div>
+          <div class="mound-card spotlight">
+            <span class="mound-dot" style="background:#a855f7"></span>
+            <h4 data-en="🍄 Purple Boss Mound" data-es="🍄 Montículo Jefe">🍄 Purple Boss Mound</h4>
+            <p data-en="Boss digs 4x Giant Mushroom & Power Flower here!" data-es="¡Aquí excava el Boss su Hongo 4x y Flor de Poder!">Boss digs 4x Giant Mushroom & Power Flower here!</p>
           </div>
         </div>
       </div>
@@ -308,6 +365,12 @@
         <h2 class="section-title reveal" data-en="⬇️ Install wPokemon Kids Arena" data-es="⬇️ Instalar wPokemon Kids Arena">⬇️ Install wPokemon Kids Arena</h2>
         <p class="section-sub reveal" id="detectedBanner">Detecting your device...</p>
 
+        <div class="steps-wizard reveal">
+          <div class="wizard-step"><span>1</span> <strong data-en="Install PC Arena (Windows/Linux)" data-es="Instala Arena en PC (Windows/Linux)">Install PC Arena (Windows/Linux)</strong></div>
+          <div class="wizard-step"><span>2</span> <strong data-en="Install APK on Phones (or Web Controller)" data-es="Instala APK en Móviles (o Mando Web)">Install APK on Phones (or Web Controller)</strong></div>
+          <div class="wizard-step"><span>3</span> <strong data-en="Tap 1 Giant Button & Battle!" data-es="¡Pulsa 1 Botón Gigante y a Pelear!">Tap 1 Giant Button & Battle!</strong></div>
+        </div>
+
         <div class="install-grid reveal">
           <div class="install-card spotlight" data-os="android">
             <div class="os-badge">ANDROID</div>
@@ -317,13 +380,17 @@
               <span data-en="⬇️ Download APK" data-es="⬇️ Descargar APK">⬇️ Download APK</span> (<span data-size="wpokemon-kids-controller.apk">~9.8 MB</span>)
             </a>
             <div class="qr-box">
-              <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" alt="QR Download APK" />
+              <img loading="lazy" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" alt="QR Download APK" />
               <small data-en="Scan with your phone camera to install directly" data-es="Escanea con la cámara del móvil para instalar directo">Scan with your phone camera to install directly</small>
             </div>
+            <details class="help-details">
+              <summary data-en="❓ How to allow APK install on Android" data-es="❓ Cómo permitir instalar APK en Android">❓ How to allow APK install on Android</summary>
+              <p data-en="Tap the downloaded .apk → Settings → Allow from this source → Install." data-es="Pulsa el .apk descargado → Ajustes → Permitir desde esta fuente → Instalar.">Tap the downloaded .apk → Settings → Allow from this source → Install.</p>
+            </details>
           </div>
 
           <div class="install-card spotlight" data-os="linux">
-            <div class="os-badge">LINUX x64</div>
+            <div class="os-badge">LINUX / UBUNTU x64</div>
             <h3 data-en="🐧 Arena for Linux PC" data-es="🐧 Arena para Ordenador Linux">🐧 Arena for Linux PC</h3>
             <p data-en="Native binary with menu shortcut and auto-start on login." data-es="Binario nativo con acceso directo al menú y autoarranque al encender.">Native binary with menu shortcut and auto-start on login.</p>
             <a class="btn btn-blue btn-block" href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-arena-linux-x64" download>
@@ -346,7 +413,61 @@
               <code id="winCmd">irm https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.ps1 | iex</code>
               <button class="copy-btn" data-copy="winCmd" type="button" data-en="Copy" data-es="Copiar">Copy</button>
             </div>
+            <details class="help-details">
+              <summary data-en="❓ Windows SmartScreen popup?" data-es="❓ ¿Aviso de Windows SmartScreen?">❓ Windows SmartScreen popup?</summary>
+              <p data-en="Click 'More info' → 'Run anyway'. Unsigned indie Go binary, 100% open-source on GitHub." data-es="Pulsa 'Más información' → 'Ejecutar de todas formas'. Código 100% abierto en GitHub.">Click 'More info' → 'Run anyway'. Unsigned indie Go binary, 100% open-source on GitHub.</p>
+            </details>
           </div>
+
+          <div class="install-card spotlight" data-os="ios">
+            <div class="os-badge">iPHONE / iPAD / CHROMEBOOK</div>
+            <h3 data-en="🌐 Zero-Install Web Controller" data-es="🌐 Mando Web sin Instalar">🌐 Zero-Install Web Controller</h3>
+            <p data-en="Play from Safari or Chrome on iOS, iPadOS, macOS, or Chromebook over local Wi-Fi." data-es="Juega desde Safari o Chrome en iOS, iPadOS, macOS o Chromebook por Wi-Fi.">Play from Safari or Chrome on iOS, iPadOS, macOS, or Chromebook over local Wi-Fi.</p>
+            <a class="btn btn-gold btn-block" href="#web-controller" data-en="📱 Open Web Controller" data-es="📱 Abrir Mando Web">📱 Open Web Controller</a>
+            <details class="help-details">
+              <summary data-en="📡 How to find your PC LAN IP" data-es="📡 Cómo ver la IP de tu ordenador">📡 How to find your PC LAN IP</summary>
+              <p data-en="On Linux run 'hostname -I'. On Windows run 'ipconfig' (IPv4 Address, e.g. 192.168.1.50)." data-es="En Linux ejecuta 'hostname -I'. En Windows ejecuta 'ipconfig' (Dirección IPv4, ej. 192.168.1.50).">On Linux run 'hostname -I'. On Windows run 'ipconfig' (IPv4 Address, e.g. 192.168.1.50).</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARENTS & FAQ -->
+    <section id="parents-faq" class="section section-alt">
+      <div class="container">
+        <h2 class="section-title reveal" data-en="🛡️ For Parents & Schools — Safe Local Play" data-es="🛡️ Para Padres y Colegios — Juego Local Seguro">🛡️ For Parents & Schools — Safe Local Play</h2>
+        <div class="setup-diagram reveal">
+          <div class="setup-node spotlight">
+            <div class="node-emoji">🔒</div>
+            <h4 data-en="100% Local Network" data-es="100% Red Local">100% Local Network</h4>
+            <p data-en="No external servers or stranger chat. Phones talk directly to your home screen." data-es="Sin servidores externos ni chats con desconocidos. Todo ocurre en casa.">No external servers or stranger chat. Phones talk directly to your home screen.</p>
+          </div>
+          <div class="setup-node spotlight">
+            <div class="node-emoji">🚫</div>
+            <h4 data-en="Zero Ads & Zero Paywalls" data-es="Cero Anuncios ni Pagos">Zero Ads & Zero Paywalls</h4>
+            <p data-en="All 24 Pokémon are unlocked through gameplay, never credit cards." data-es="Los 24 Pokémon se desbloquean jugando, nunca pagando.">All 24 Pokémon are unlocked through gameplay, never credit cards.</p>
+          </div>
+          <div class="setup-node spotlight">
+            <div class="node-emoji">💻</div>
+            <h4 data-en="100% Open Source" data-es="Código 100% Abierto">100% Open Source</h4>
+            <p data-en="Full Go & Kotlin source code auditable on GitHub." data-es="Código fuente completo en Go y Kotlin auditable en GitHub.">Full Go & Kotlin source code auditable on GitHub.</p>
+          </div>
+        </div>
+
+        <div class="faq-list reveal">
+          <details class="faq-item">
+            <summary data-en="Does it work without internet?" data-es="¿Funciona sin internet?">Does it work without internet?</summary>
+            <p data-en="Yes! At home it only needs your Wi-Fi router. Outdoors, turn on Hotspot on a 3rd phone—zero mobile data needed." data-es="¡Sí! En casa solo usa tu router Wi-Fi. En la calle o coche, activa Hotspot en un 3.er móvil sin gastar datos.">Yes! At home it only needs your Wi-Fi router. Outdoors, turn on Hotspot on a 3rd phone—zero mobile data needed.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-en="How many kids can play at once?" data-es="¿Cuántos niños pueden jugar a la vez?">How many kids can play at once?</summary>
+            <p data-en="From 2 up to 10 players simultaneously on the same screen!" data-es="¡Desde 2 hasta 10 jugadores simultáneos en la misma pantalla!">From 2 up to 10 players simultaneously on the same screen!</p>
+          </details>
+          <details class="faq-item">
+            <summary data-en="Can iPhone / iPad kids join Android kids?" data-es="¿Pueden jugar niños con iPhone/iPad junto a Android?">Can iPhone / iPad kids join Android kids?</summary>
+            <p data-en="Yes! iPhone, iPad, and Chromebook players open the Web Controller right here in Safari/Chrome." data-es="¡Sí! Quienes usen iPhone, iPad o Chromebook abren el Mando Web directo en Safari/Chrome.">Yes! iPhone, iPad, and Chromebook players open the Web Controller right here in Safari/Chrome.</p>
+          </details>
         </div>
       </div>
     </section>
@@ -367,6 +488,7 @@
             <textarea id="cMessage" rows="4" required placeholder="Write your message here... / Escribe tu mensaje aquí..."></textarea>
             <div class="contact-actions">
               <button id="contactSubmitBtn" type="submit" class="btn btn-gold" data-en="🚀 Send Message Now" data-es="🚀 Enviar Mensaje Ahora">🚀 Send Message Now</button>
+              <button id="suggestPokeBtn" type="button" class="btn btn-ghost" data-en="🐛 Report Bug / Suggest Pokémon" data-es="🐛 Reportar Bug / Sugerir Pokémon">🐛 Report Bug / Suggest Pokémon</button>
               <a class="btn btn-ghost" href="mailto:wpokemon-kids@wisrovi.dev" data-en="✉️ Open Email App" data-es="✉️ Abrir Correo">✉️ Open Email App</a>
               <button id="copyEmailBtn" type="button" class="btn btn-ghost" data-en="📋 Copy wpokemon-kids@wisrovi.dev" data-es="📋 Copiar wpokemon-kids@wisrovi.dev">📋 Copy wpokemon-kids@wisrovi.dev</button>
             </div>
@@ -383,6 +505,18 @@
       <span>GitHub Pages + Cloudflare R2/D1</span>
     </div>
   </footer>
+
+  <!-- POKEMON DETAIL MODAL & LIGHTBOX -->
+  <div id="pokeModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <button id="pokeModalClose" class="modal-close" type="button" aria-label="Close">✕</button>
+      <div id="pokeModalBody"></div>
+    </div>
+  </div>
+  <div id="lightboxModal" class="modal-backdrop" hidden>
+    <button id="lightboxClose" class="modal-close" type="button" aria-label="Close">✕</button>
+    <img id="lightboxImg" src="" alt="Preview" class="lightbox-full" />
+  </div>
 
   <script src="app.js"></script>
 </body>
