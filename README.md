@@ -41,9 +41,14 @@ flowchart LR
 ## Demos & Promotional Media
 
 <p align="center">
-  <img src="media/demo_4p_brawl.gif" width="48%" alt="4 Player Brawl" />
-  <img src="media/demo_minicasa_mounds.gif" width="24%" alt="Minicasa & Mounds" />
-  <img src="media/demo_boss_powerups.gif" width="24%" alt="Boss Powerups" />
+  <img src="media/hook_1_tap_to_battle.gif" width="49%" alt="1 Tap to Battle" />
+  <img src="media/hook_2_boss_evolution.gif" width="49%" alt="Boss & Evolution" />
+</p>
+<p align="center">
+  <img src="media/demo_4p_brawl.gif" width="38%" alt="4 Player Brawl" />
+  <img src="media/demo_minicasa_mounds.gif" width="20%" alt="Minicasa & Mounds" />
+  <img src="media/demo_boss_powerups.gif" width="20%" alt="Boss Powerups" />
+  <img src="media/demo_android_controller.gif" width="18%" alt="Android Controller" />
 </p>
 
 | Promo Video | Español | English |
