@@ -96,18 +96,20 @@ type OverlayGame struct {
 	wasClicking  bool
 	prevBossZ    float64
 	bossClickCh  chan struct{}
+	houseClickCh chan struct{}
 }
 
 func NewOverlayGame(w, h int) *OverlayGame {
 	src, _ := text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF))
 	g := &OverlayGame{
-		screenW:     w,
-		screenH:     h,
-		sprites:     make(map[string][4][]*ebiten.Image),
-		fontFace:    &text.GoTextFace{Source: src, Size: 14},
-		bigFontFace: &text.GoTextFace{Source: src, Size: 42},
-		rng:         rand.New(rand.NewSource(time.Now().UnixNano())),
-		bossClickCh: make(chan struct{}, 4),
+		screenW:      w,
+		screenH:      h,
+		sprites:      make(map[string][4][]*ebiten.Image),
+		fontFace:     &text.GoTextFace{Source: src, Size: 14},
+		bigFontFace:  &text.GoTextFace{Source: src, Size: 42},
+		rng:          rand.New(rand.NewSource(time.Now().UnixNano())),
+		bossClickCh:  make(chan struct{}, 4),
+		houseClickCh: make(chan struct{}, 4),
 	}
 	return g
 }
@@ -207,6 +209,8 @@ func (g *OverlayGame) startWSClient(wsURL string) {
 						return
 					case <-g.bossClickCh:
 						_ = conn.WriteJSON(types.ClientMessage{Type: "BOSS_CLICK"})
+					case <-g.houseClickCh:
+						_ = conn.WriteJSON(types.ClientMessage{Type: "HOUSE_CLICK"})
 					}
 				}
 			}()
@@ -289,21 +293,31 @@ func (g *OverlayGame) Update() error {
 	g.elapsed += dt
 	g.frameCount++
 
-	// Detect left-click on the Boss (rising edge) even with click-through overlay
+	// Detect left-click on Boss or Minicasa (rising edge) even with click-through overlay
 	cx, cy, clicking := getLeftClickPos()
 	if clicking && !g.wasClicking {
 		g.mu.RLock()
 		boss := g.snap.Boss
+		house := g.snap.House
 		mode := g.snap.Mode
 		g.mu.RUnlock()
+		sx := float64(g.screenW) / types.ArenaWidth
+		sy := float64(g.screenH) / types.ArenaHeight
 		if mode == "boss" && boss != nil && boss.HP > 0 {
-			sx := float64(g.screenW) / types.ArenaWidth
-			sy := float64(g.screenH) / types.ArenaHeight
 			bx := boss.X * sx
 			by := (boss.Y - boss.Z) * sy
 			if math.Hypot(float64(cx)-bx, float64(cy)-by) <= 95.0 {
 				select {
 				case g.bossClickCh <- struct{}{}:
+				default:
+				}
+			}
+		} else if house != nil {
+			hx := house.X * sx
+			hy := house.Y * sy
+			if math.Hypot(float64(cx)-hx, float64(cy)-hy) <= 75.0 {
+				select {
+				case g.houseClickCh <- struct{}{}:
 				default:
 				}
 			}
@@ -526,16 +540,44 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		vector.DrawFilledRect(screen, hudX+4, hudY+30, (hudW-8)*rageFrac, 4, color.RGBA{250, 204, 21, 255}, true)
 	}
 
-	// 5b. Giant Boss (in Boss Raid mode)
+	// 5b. Giant Boss (in Boss Raid / Patrol mode) + Pet Doggy
 	if snap.Mode == "boss" && snap.Boss != nil && snap.Boss.HP > 0 {
 		b := snap.Boss
+
+		// Render Boss's cute doggy pet when strolling
+		if b.PetActive && b.PetSpecie != "" {
+			px, py := g.toScreen(b.PetX, b.PetY, sx, sy, shakeX, shakeY)
+			pFrames := g.loadSpriteFrames(b.PetSpecie)[dirDown]
+			if len(pFrames) > 0 {
+				pfrm := pFrames[int(g.elapsed*9)%len(pFrames)]
+				pfw, pfh := pfrm.Bounds().Dx(), pfrm.Bounds().Dy()
+				pScale := 2.3
+				pop := &ebiten.DrawImageOptions{}
+				pop.GeoM.Scale(pScale, pScale)
+				pop.GeoM.Translate(float64(px)-float64(pfw)*pScale/2, float64(py)-float64(pfh)*pScale/2)
+				screen.DrawImage(pfrm, pop)
+			}
+		}
+
 		bx, byGround := g.toScreen(b.X, b.Y, sx, sy, shakeX, shakeY)
 		by := byGround - float32(b.Z*sy)
 
+		scaleMult := b.Scale
+		if scaleMult < 1.0 {
+			scaleMult = 1.0
+		}
+		bossScale := 3.6 * scaleMult
+
 		// Ground shadow when Boss jumps
-		shadowScale := float32(math.Max(0.45, 1.0-b.Z/350.0))
-		vector.DrawFilledCircle(screen, bx, byGround+28, 46*shadowScale, color.RGBA{15, 23, 42, 130}, true)
-		vector.StrokeCircle(screen, bx, by, 68, 3.0, color.RGBA{168, 85, 247, 180}, true)
+		shadowScale := float32(math.Max(0.45, 1.0-b.Z/350.0)) * float32(scaleMult)
+		vector.DrawFilledCircle(screen, bx, byGround+28, 34*shadowScale, color.RGBA{15, 23, 42, 130}, true)
+		if b.FlowerSec > 0 {
+			auraR := float32(52*scaleMult + 8*math.Sin(g.elapsed*12))
+			vector.StrokeCircle(screen, bx, by, auraR, 4.0, color.RGBA{249, 115, 22, 230}, true)
+			vector.StrokeCircle(screen, bx, by, auraR-8, 2.5, color.RGBA{250, 204, 21, 220}, true)
+		} else {
+			vector.StrokeCircle(screen, bx, by, float32(44*scaleMult), 2.5, color.RGBA{168, 85, 247, 170}, true)
+		}
 
 		dir := dirDown
 		if math.Abs(b.FacingX) >= math.Abs(b.FacingY) {
@@ -551,7 +593,6 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		if len(frames) > 0 {
 			frm := frames[int(g.elapsed*8)%len(frames)]
 			fw, fh := frm.Bounds().Dx(), frm.Bounds().Dy()
-			bossScale := 5.2
 			op := &ebiten.DrawImageOptions{}
 			op.GeoM.Scale(bossScale, bossScale)
 			op.GeoM.Translate(float64(bx)-float64(fw)*bossScale/2, float64(by)-float64(fh)*bossScale/2)
@@ -561,10 +602,14 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 			screen.DrawImage(frm, op)
 		}
 
+		if b.DiggingItem != "" {
+			drawMarioItem(screen, b.DiggingItem, bx, by-float32(62*scaleMult), g.elapsed)
+		}
+
 		// Boss HUD + HP Bar
 		bhw := float32(180)
 		bhx := bx - bhw/2
-		bhy := by - 102
+		bhy := by - float32(70*scaleMult)
 		drawRoundedPill(screen, bhx, bhy, bhw, 22, color.RGBA{15, 23, 42, 225}, color.RGBA{168, 85, 247, 255}, 0, 0, false)
 		g.drawCenteredText(screen, fmt.Sprintf("👑 %s (%d/%d)", b.Name, b.HP, b.MaxHP), bx, bhy+4, color.RGBA{255, 255, 255, 255})
 		hpFrac := float32(b.HP) / float32(max(1, b.MaxHP))
