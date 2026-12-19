@@ -1,7 +1,7 @@
 {
   "name": "wPokemon Kids Arena",
   "short_name": "wPokemon Kids",
-  "description": "Your phone is the controller, your screen is the arena!",
+  "description": "Install on your PC, summon Pokemon from your phone!",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
@@ -12,5 +12,10 @@
       "sizes": "512x512",
       "type": "image/jpeg"
     }
+  ],
+  "shortcuts": [
+    { "name": "Install PC + APK", "url": "/#install" },
+    { "name": "Web Controller", "url": "/#web-controller" },
+    { "name": "Desktop Preview", "url": "/#playable-arena" }
   ]
 }
