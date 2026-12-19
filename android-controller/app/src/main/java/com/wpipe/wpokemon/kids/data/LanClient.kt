@@ -43,6 +43,8 @@ class LanClient {
     suspend fun discoverHost(customIp: String = ""): DiscoveredHost? = withContext(Dispatchers.IO) {
         val candidates = buildList {
             if (customIp.isNotBlank()) add(customIp.trim())
+            add("192.168.43.1") // Android Wi-Fi Hotspot host gateway
+            add("192.168.49.1") // Android Wi-Fi Direct gateway
             add("ubuntu-desktop-host")
             add("10.0.2.2")
             add("127.0.0.1")
