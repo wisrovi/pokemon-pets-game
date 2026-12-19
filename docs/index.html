@@ -48,6 +48,7 @@
   <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
   <canvas id="bgParticles" aria-hidden="true"></canvas>
   <div id="challengeBanner" class="challenge-banner" hidden></div>
+  <div id="offlineBanner" class="offline-banner" hidden data-en="📡 Offline Mode — Local Wi-Fi Play & Desktop Preview still work!" data-es="📡 Modo Sin Conexión — ¡El juego en Wi-Fi local y la Vista Previa siguen funcionando!">📡 Offline Mode — Local Wi-Fi Play & Desktop Preview still work!</div>
 
   <header class="topbar">
     <div class="container topbar-inner">
@@ -182,7 +183,7 @@
               </div>
             </div>
             <div class="mini-status-col">
-              <div class="mini-status" id="miniStatus" data-en="Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!" data-es="Tip: ¡Ve al Montículo Rojo y Excava, o dispara a la Minicasa!">Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!</div>
+              <div class="mini-status" id="miniStatus" aria-live="polite" data-en="Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!" data-es="Tip: ¡Ve al Montículo Rojo y Excava, o dispara a la Minicasa!">Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!</div>
               <div class="mini-tour-links">
                 <button id="miniTourBtn" class="mini-link-btn" type="button" data-en="🎯 Skip Guide" data-es="🎯 Saltar Guía">🎯 Skip Guide</button>
                 <button id="miniTapMoveBtn" class="mini-link-btn" type="button" data-en="🖱️ Tap-Move: OFF" data-es="🖱️ Clic-Mover: OFF">🖱️ Tap-Move: OFF</button>
@@ -255,11 +256,12 @@
             <button id="wcConnectBtn" class="btn btn-green" type="button" data-en="🔌 Connect to Arena" data-es="🔌 Conectar a la Arena">🔌 Connect to Arena</button>
             <button id="wcKidModeBtn" class="btn btn-ghost" type="button" data-en="🧸 5yo Big Mode" data-es="🧸 Modo 5 Años">🧸 5yo Big Mode</button>
             <button id="wcVibrateBtn" class="btn btn-ghost" type="button" title="Test Vibration">📳</button>
+            <button id="wcPingBtn" class="btn btn-ghost" type="button" title="Test Ping">📡 Ping</button>
             <button id="wcFullscreenBtn" class="btn btn-ghost" type="button" data-en="⛶ Fullscreen" data-es="⛶ Pantalla Completa">⛶ Fullscreen</button>
           </div>
           <div id="wcSpritePicker" class="wc-sprite-picker"></div>
           <div class="wc-status-row">
-            <div id="wcStatus" class="wc-status" data-en="Disconnected — Enter your Arena LAN IP and tap Connect." data-es="Desconectado — Escribe la IP de tu Arena y pulsa Conectar.">Disconnected — Enter your Arena LAN IP and tap Connect.</div>
+            <div id="wcStatus" class="wc-status" aria-live="polite" data-en="Disconnected — Enter your Arena LAN IP and tap Connect." data-es="Desconectado — Escribe la IP de tu Arena y pulsa Conectar.">Disconnected — Enter your Arena LAN IP and tap Connect.</div>
             <span id="wcPingBadge" class="cdn-pill" hidden>🟢 LAN Ready</span>
           </div>
           <div id="wcPad" class="wc-pad">
@@ -306,7 +308,14 @@
         <div class="pokedex-controls reveal">
           <div class="pokedex-search-row">
             <input id="pokedexSearch" class="mini-trainer-input pokedex-search" type="search" placeholder="Search Pokémon... (Press /)" aria-label="Search Pokémon" />
+            <select id="pokedexSort" class="mini-trainer-input" aria-label="Sort Pokedex">
+              <option value="default">Sort: Default</option>
+              <option value="az">Sort: A–Z</option>
+              <option value="spd">Sort: Fastest</option>
+              <option value="pwr">Sort: Strongest</option>
+            </select>
             <button id="randomPokeBtn" class="tab-btn" type="button" data-en="🎲 Surprise!" data-es="🎲 ¡Sorpresa!">🎲 Surprise!</button>
+            <button id="randomTeamBtn" class="tab-btn" type="button" data-en="👨‍👩‍👧‍👦 Random 4P Team" data-es="👨‍👩‍👧‍👦 Equipo 4P Azar">👨‍👩‍👧‍👦 Random 4P Team</button>
             <span id="pokedexCount" class="pokedex-count">24/24</span>
           </div>
           <div class="elem-chart" data-en="Element Chart: ⚡ Electric > 💧 Water > 🔥 Fire > 🌿 Grass" data-es="Tabla Elemental: ⚡ Eléctrico > 💧 Agua > 🔥 Fuego > 🌿 Planta">Element Chart: ⚡ Electric > 💧 Water > 🔥 Fire > 🌿 Grass</div>
@@ -367,6 +376,18 @@
           <button class="tab-btn" data-setup="travel" type="button" data-en="🚗 Travel Mode (3 Phones, No PC)" data-es="🚗 Modo Viaje (3 Móviles, sin PC)">🚗 Travel Mode (3 Phones, No PC)</button>
         </div>
         <div class="setup-diagram reveal" id="setupDiagram"></div>
+        <div class="svg-topo reveal" aria-hidden="true">
+          <svg viewBox="0 0 640 74" width="100%" height="74">
+            <line x1="110" y1="37" x2="320" y2="37" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 6" />
+            <line x1="320" y1="37" x2="530" y2="37" stroke="#facc15" stroke-width="2" stroke-dasharray="6 6" />
+            <circle cx="110" cy="37" r="22" fill="#0b0b12" stroke="#38bdf8" stroke-width="2" />
+            <text x="110" y="42" text-anchor="middle" fill="#f8fafc" font-size="16">📱</text>
+            <circle cx="320" cy="37" r="24" fill="#0b0b12" stroke="#22c55e" stroke-width="2" />
+            <text x="320" y="42" text-anchor="middle" fill="#f8fafc" font-size="16">📡</text>
+            <circle cx="530" cy="37" r="24" fill="#0b0b12" stroke="#facc15" stroke-width="2" />
+            <text x="530" y="42" text-anchor="middle" fill="#f8fafc" font-size="16">🖥️</text>
+          </svg>
+        </div>
 
         <!-- USE CASES FOR FAMILIES, BIRTHDAYS & SCHOOLS -->
         <div class="usecases-grid reveal" id="use-cases" style="margin-top: 28px;">
@@ -617,7 +638,7 @@
               <a class="btn btn-ghost" href="mailto:wpokemon-kids@wisrovi.dev" data-en="✉️ Open Email App" data-es="✉️ Abrir Correo">✉️ Open Email App</a>
               <button id="copyEmailBtn" type="button" class="btn btn-ghost" data-en="📋 Copy wpokemon-kids@wisrovi.dev" data-es="📋 Copiar wpokemon-kids@wisrovi.dev">📋 Copy wpokemon-kids@wisrovi.dev</button>
             </div>
-            <div id="contactFeedback" class="contact-feedback"></div>
+            <div id="contactFeedback" class="contact-feedback" aria-live="polite"></div>
           </form>
         </div>
       </div>
@@ -627,9 +648,16 @@
   <footer class="footer">
     <div class="container footer-inner">
       <span>wPokemon Kids Arena • <a href="mailto:wpokemon-kids@wisrovi.dev">wpokemon-kids@wisrovi.dev</a> • <a href="https://github.com/wisrovi/pokemon-pets-game" target="_blank" rel="noopener">GitHub</a> • <a href="https://wisrovi.dev" target="_blank" rel="noopener">wisrovi.dev</a></span>
-      <span>GitHub Pages + Cloudflare R2/D1</span>
+      <span><button id="privacyBtn" class="mini-link-btn" type="button" data-en="🔒 Zero-Tracking Privacy" data-es="🔒 Privacidad Cero Rastreo">🔒 Zero-Tracking Privacy</button> • GitHub Pages + Cloudflare R2/D1</span>
     </div>
   </footer>
+  <div id="privacyModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <button id="privacyClose" class="modal-close" type="button" aria-label="Close">✕</button>
+      <h3 data-en="🔒 Zero-Tracking Privacy" data-es="🔒 Privacidad Cero Rastreo">🔒 Zero-Tracking Privacy</h3>
+      <p style="color:var(--muted);font-size:0.9rem;line-height:1.6;" data-en="No ad networks, no third-party cookies, no user accounts. Local preferences (trainer name, favorites, theme) stay only in your browser." data-es="Sin redes de anuncios, sin cookies de terceros, sin cuentas. Tus preferencias locales (nombre, favoritos, tema) se guardan solo en tu navegador.">No ad networks, no third-party cookies, no user accounts. Local preferences (trainer name, favorites, theme) stay only in your browser.</p>
+    </div>
+  </div>
 
   <!-- POKEMON DETAIL MODAL & LIGHTBOX -->
   <div id="pokeModal" class="modal-backdrop" hidden>
