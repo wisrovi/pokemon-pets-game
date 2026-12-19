@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://wpokemon-kids.wisrovi-rodriguez.workers.dev/#install"><b>🌐 Web Oficial & Descargas (Cloudflare)</b></a> •
+  <a href="https://wpokemon-kids.wisrovi.dev/#install"><b>🌐 Web Oficial & Descargas (Cloudflare)</b></a> •
   <a href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk"><b>📱 Descargar APK</b></a> •
   <a href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-arena-linux-x64"><b>🐧 Linux Binary</b></a> •
   <a href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-arena-win-x64.exe"><b>🪟 Windows .EXE</b></a>
@@ -61,7 +61,7 @@ flowchart LR
 ---
 
 ## Quick Start & 1-Line Install
-- **Web Installer:** Visit **[wpokemon-kids.wisrovi-rodriguez.workers.dev/#install](https://wpokemon-kids.wisrovi-rodriguez.workers.dev/#install)**
+- **Web Installer:** Visit **[wpokemon-kids.wisrovi-rodriguez.workers.dev/#install](https://wpokemon-kids.wisrovi.dev/#install)**
 - **Linux 1-line:** `curl -fsSL https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.sh | bash`
 - **Windows 1-line (PowerShell):** `irm https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.ps1 | iex`
 - **Android APK:** [`android-controller/wpokemon-kids-controller.apk`](android-controller/wpokemon-kids-controller.apk)
