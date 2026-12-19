@@ -160,3 +160,32 @@ func TestBossModeAndClickAction(t *testing.T) {
 		t.Fatalf("expected boss to jump (z>0) and trigger action text, got z=%.2f action=%q", snap.Boss.Z, snap.Boss.ActionText)
 	}
 }
+
+func TestMinicasaWakesBossOnNoise(t *testing.T) {
+	eng := NewArenaEngine("HouseHost")
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	eng.JoinPlayer("p2", "Mia", "charizard", "fire")
+	for i := 0; i < 40; i++ {
+		eng.Step(0.1)
+	}
+	if eng.Snapshot().Mode != "pvp" || !eng.Snapshot().House.Sleeping {
+		t.Fatalf("expected pvp mode with sleeping house initially")
+	}
+
+	// Position p1 near the corner Minicasa and fire an attack at it
+	eng.mu.Lock()
+	eng.players["p1"].x = eng.house.x - 100
+	eng.players["p1"].y = eng.house.y
+	eng.players["p1"].facingX = 1
+	eng.players["p1"].facingY = 0
+	eng.mu.Unlock()
+
+	eng.TriggerAttack("p1")
+	for i := 0; i < 15; i++ {
+		eng.Step(0.05)
+	}
+	snap := eng.Snapshot()
+	if snap.Mode != "boss" || snap.House.Sleeping || snap.Boss == nil {
+		t.Fatalf("expected projectile hitting house to wake Boss and switch to boss mode, got mode=%s sleeping=%v boss=%v", snap.Mode, snap.House.Sleeping, snap.Boss)
+	}
+}
