@@ -263,13 +263,15 @@
             <input id="wcIp" type="text" placeholder="Arena IP (e.g. 192.168.1.50)" value="127.0.0.1" />
             <select id="wcSpecie" aria-label="Choose Pokemon">
               <option value="pikachu">⚡ Pikachu</option>
-              <option value="charmander">🔥 Charmander</option>
-              <option value="squirtle">💧 Squirtle</option>
-              <option value="bulbasaur">🌿 Bulbasaur</option>
-              <option value="eevee">⭐ Eevee</option>
-              <option value="riolu">🥊 Riolu</option>
+            </select>
+            <select id="wcRingColor" aria-label="Ring Color" title="Ring Color">
+              <option value="#22c55e">🟢 Green</option>
+              <option value="#38bdf8">🔵 Blue</option>
+              <option value="#facc15">🟡 Gold</option>
+              <option value="#a855f7">🟣 Purple</option>
             </select>
             <button id="wcConnectBtn" class="btn btn-green" type="button" data-en="🔌 Connect to Arena" data-es="🔌 Conectar a la Arena">🔌 Connect to Arena</button>
+            <button id="wcRetryBtn" class="btn btn-ghost" type="button" hidden>🔄 Retry</button>
             <button id="wcKidModeBtn" class="btn btn-ghost" type="button" data-en="🧸 5yo Big Mode" data-es="🧸 Modo 5 Años">🧸 5yo Big Mode</button>
             <button id="wcVibrateBtn" class="btn btn-ghost" type="button" title="Test Vibration">📳</button>
             <button id="wcPingBtn" class="btn btn-ghost" type="button" title="Test Ping">📡 Ping</button>
@@ -337,6 +339,7 @@
             </select>
             <button id="randomPokeBtn" class="tab-btn" type="button" data-en="🎲 Surprise!" data-es="🎲 ¡Sorpresa!">🎲 Surprise!</button>
             <button id="randomTeamBtn" class="tab-btn" type="button" data-en="👨‍👩‍👧‍👦 Random 4P Team" data-es="👨‍👩‍👧‍👦 Equipo 4P Azar">👨‍👩‍👧‍👦 Random 4P Team</button>
+            <button id="clearFavsBtn" class="tab-btn" type="button" data-en="🗑️ Clear Favs" data-es="🗑️ Limpiar Favs">🗑️ Clear Favs</button>
             <span id="pokedexCount" class="pokedex-count">24/24</span>
           </div>
           <div class="elem-chart" data-en="Element Chart: ⚡ Electric > 💧 Water > 🔥 Fire > 🌿 Grass" data-es="Tabla Elemental: ⚡ Eléctrico > 💧 Agua > 🔥 Fuego > 🌿 Planta">Element Chart: ⚡ Electric > 💧 Water > 🔥 Fire > 🌿 Grass</div>
@@ -382,6 +385,7 @@
           <video id="promoVideoPlayer" controls playsinline preload="metadata" poster="assets/logo.jpg"></video>
           <div class="video-meta-bar">
             <span id="videoSummary" data-en="15s Highlight • Tap Play with Audio" data-es="Resumen 15s • Pulsa Play con Audio">15s Highlight • Tap Play with Audio</span>
+            <button id="vidLangBtn" class="mini-link-btn" type="button">🎬 Audio: EN/ES</button>
             <label class="video-autonext"><input id="videoAutoNext" type="checkbox" checked /> <span data-en="Auto-play next" data-es="Siguiente automático">Auto-play next</span></label>
           </div>
         </div>
@@ -592,6 +596,10 @@
         </div>
         <div id="changelogBox" class="changelog-box reveal"></div>
         <div id="osStatsLine" class="changelog-box reveal" style="margin-top:10px;"></div>
+        <div class="changelog-box reveal" style="margin-top:10px;" data-en="🔄 Updating? Re-running the installer keeps all your unlocked Pokémon & settings." data-es="🔄 ¿Actualizando? Reinstalar conserva todos tus Pokémon desbloqueados y ajustes.">🔄 Updating? Re-running the installer keeps all your unlocked Pokémon & settings.</div>
+        <div style="text-align:center;margin-top:10px;">
+          <a class="mini-link-btn" href="mailto:?subject=wPokemon%20Kids%20Arena%20Install&body=Install%20PC%20Arena%20%2B%20Phone%20App%3A%20https%3A%2F%2Fwpokemon-kids.wisrovi.dev%2F%23install" data-en="📧 Email Install Summary" data-es="📧 Enviar Resumen por Correo">📧 Email Install Summary</a>
+        </div>
         <div class="changelog-box reveal" style="margin-top:10px;" data-en="✅ Tested on: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS" data-es="✅ Probado en: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS">✅ Tested on: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS</div>
         <div style="text-align:center;margin-top:12px;">
           <a href="https://github.com/wisrovi/pokemon-pets-game/releases" target="_blank" rel="noopener" class="mini-link-btn" data-en="📦 View All GitHub Releases" data-es="📦 Ver Releases en GitHub">📦 View All GitHub Releases</a>
