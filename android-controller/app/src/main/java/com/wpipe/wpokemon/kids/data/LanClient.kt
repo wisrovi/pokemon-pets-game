@@ -1,0 +1,181 @@
+package com.wpipe.wpokemon.kids.data
+
+import com.wpipe.wpokemon.kids.domain.ArenaStateView
+import com.wpipe.wpokemon.kids.domain.HeroCatalog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
+
+data class DiscoveredHost(
+    val hostIp: String,
+    val wsPort: Int,
+    val hostName: String,
+    val players: Int
+)
+
+class LanClient {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(900, TimeUnit.MILLISECONDS)
+        .readTimeout(1500, TimeUnit.MILLISECONDS)
+        .build()
+
+    private val wsClient = OkHttpClient.Builder()
+        .pingInterval(5, TimeUnit.SECONDS)
+        .build()
+
+    private var webSocket: WebSocket? = null
+    private var lastMoveSentMs = 0L
+
+    /**
+     * Hybrid LAN discovery:
+     * 1) Probes override/Docker/emulator candidates via HTTP /health
+     * 2) Sends UDP broadcast on :47850 for real Wi-Fi LAN hosts
+     */
+    suspend fun discoverHost(customIp: String = ""): DiscoveredHost? = withContext(Dispatchers.IO) {
+        val candidates = buildList {
+            if (customIp.isNotBlank()) add(customIp.trim())
+            add("ubuntu-desktop-host")
+            add("10.0.2.2")
+            add("127.0.0.1")
+        }.distinct()
+
+        for (ip in candidates) {
+            probeHttpHost(ip, 47851)?.let { return@withContext it }
+        }
+
+        // UDP Broadcast discovery for physical Wi-Fi LAN
+        try {
+            DatagramSocket().use { sock ->
+                sock.broadcast = true
+                sock.soTimeout = 1000
+                val msg = "WPOKEMON_KIDS_DISCOVER".toByteArray()
+                val pkt = DatagramPacket(msg, msg.size, InetAddress.getByName("255.255.255.255"), 47850)
+                sock.send(pkt)
+                val buf = ByteArray(1024)
+                val resp = DatagramPacket(buf, buf.size)
+                sock.receive(resp)
+                val json = JSONObject(String(resp.data, 0, resp.length))
+                if (json.optString("type") == "WPOKEMON_KIDS_HOST") {
+                    return@withContext DiscoveredHost(
+                        hostIp = resp.address.hostAddress ?: "",
+                        wsPort = json.optInt("wsPort", 47851),
+                        hostName = json.optString("hostName", "Kids Arena"),
+                        players = json.optInt("players", 0)
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        null
+    }
+
+    private fun probeHttpHost(host: String, port: Int): DiscoveredHost? {
+        return try {
+            val req = Request.Builder().url("http://$host:$port/health").get().build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val body = resp.body?.string() ?: return null
+                val json = JSONObject(body)
+                if (json.optString("mode") == "kids-arena-host") {
+                    DiscoveredHost(
+                        hostIp = host,
+                        wsPort = port,
+                        hostName = json.optString("hostName", "Kids Arena"),
+                        players = json.optInt("players", 0)
+                    )
+                } else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun connect(
+        hostIp: String,
+        wsPort: Int = 47851,
+        onState: (ArenaStateView) -> Unit,
+        onConnected: () -> Unit,
+        onDisconnected: (String) -> Unit
+    ) {
+        disconnect()
+        val req = Request.Builder()
+            .url("ws://$hostIp:$wsPort/ws?role=android_controller")
+            .build()
+
+        webSocket = wsClient.newWebSocket(req, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                onConnected()
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                HeroCatalog.parseArenaState(text)?.let(onState)
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                onDisconnected(t.message ?: "Connection lost")
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                onDisconnected(reason.ifEmpty { "Disconnected" })
+            }
+        })
+    }
+
+    fun joinArena(playerId: String, playerName: String, specie: String, element: String) {
+        val obj = JSONObject()
+            .put("type", "JOIN_ARENA")
+            .put("clientType", "android_controller")
+            .put("playerId", playerId)
+            .put("playerName", playerName)
+            .put("specie", specie)
+            .put("element", element)
+        webSocket?.send(obj.toString())
+    }
+
+    fun sendMove(playerId: String, dx: Float, dy: Float, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastMoveSentMs < 35L) return
+        lastMoveSentMs = now
+        val obj = JSONObject()
+            .put("type", "INPUT_MOVE")
+            .put("playerId", playerId)
+            .put("dx", dx.toDouble())
+            .put("dy", dy.toDouble())
+        webSocket?.send(obj.toString())
+    }
+
+    fun sendAttack(playerId: String) {
+        val obj = JSONObject()
+            .put("type", "INPUT_ATTACK")
+            .put("playerId", playerId)
+        webSocket?.send(obj.toString())
+    }
+
+    fun sendUltimate(playerId: String) {
+        val obj = JSONObject()
+            .put("type", "INPUT_ULTIMATE")
+            .put("playerId", playerId)
+        webSocket?.send(obj.toString())
+    }
+
+    fun leaveArena(playerId: String) {
+        val obj = JSONObject()
+            .put("type", "LEAVE_ARENA")
+            .put("playerId", playerId)
+        webSocket?.send(obj.toString())
+    }
+
+    fun disconnect() {
+        webSocket?.close(1000, "bye")
+        webSocket = null
+    }
+}
