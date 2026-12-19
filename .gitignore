@@ -1,0 +1,11 @@
+# Binaries & build artifacts
+arena-host/wpokemon-kids-arena-*
+arena-host/embed_overlay.bin
+arena-host/cmd/overlay/overlay_bin
+android-controller/.gradle/
+android-controller/.gradle-cache/
+android-controller/build/
+android-controller/app/build/
+android-controller/local.properties
+android-controller/*.apk
+*.log
