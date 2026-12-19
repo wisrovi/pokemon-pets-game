@@ -285,12 +285,29 @@ func drawMinicasa(dst *ebiten.Image, cx, cy float32, sleeping, shaking bool, ela
 	}
 	// Neon cyan-gold eaves trim (matches app icon arena ring)
 	vector.StrokeLine(dst, hx-38, hy-8, hx+38, hy-8, 2.5, color.RGBA{56, 189, 248, 235}, true)
-	// Pokeball crest on the roof gable (game icon emblem)
-	drawPokeball(dst, hx, hy-16, 10, 0, 1.0)
-	// Golden lightning bolt emblem beside the door
-	vector.StrokeLine(dst, hx-18, hy+2, hx-23, hy+10, 2.5, color.RGBA{250, 204, 21, 250}, true)
-	vector.StrokeLine(dst, hx-23, hy+10, hx-17, hy+10, 2.5, color.RGBA{250, 204, 21, 250}, true)
-	vector.StrokeLine(dst, hx-17, hy+10, hx-22, hy+18, 2.5, color.RGBA{255, 255, 255, 245}, true)
+	// Stylized "W" crest on the roof gable (wPokemon Kids brand emblem)
+	vector.StrokeLine(dst, hx-10, hy-23, hx-5, hy-11, 3.8, color.RGBA{56, 189, 248, 230}, true)
+	vector.StrokeLine(dst, hx-5, hy-11, hx, hy-19, 3.8, color.RGBA{56, 189, 248, 230}, true)
+	vector.StrokeLine(dst, hx, hy-19, hx+5, hy-11, 3.8, color.RGBA{56, 189, 248, 230}, true)
+	vector.StrokeLine(dst, hx+5, hy-11, hx+10, hy-23, 3.8, color.RGBA{56, 189, 248, 230}, true)
+	vector.StrokeLine(dst, hx-10, hy-23, hx-5, hy-11, 2.2, color.RGBA{250, 204, 21, 255}, true)
+	vector.StrokeLine(dst, hx-5, hy-11, hx, hy-19, 2.2, color.RGBA{250, 204, 21, 255}, true)
+	vector.StrokeLine(dst, hx, hy-19, hx+5, hy-11, 2.2, color.RGBA{250, 204, 21, 255}, true)
+	vector.StrokeLine(dst, hx+5, hy-11, hx+10, hy-23, 2.2, color.RGBA{250, 204, 21, 255}, true)
+	// Wooden Mailbox beside the house with red flag (up when awake!)
+	mx := hx - 44
+	my := hy + 10
+	vector.DrawFilledRect(dst, mx-2, my, 4, 20, color.RGBA{120, 53, 15, 245}, true)
+	vector.DrawFilledRect(dst, mx-11, my-9, 22, 11, color.RGBA{146, 64, 14, 245}, true)
+	vector.StrokeRect(dst, mx-11, my-9, 22, 11, 1.4, color.RGBA{254, 243, 199, 220}, true)
+	if sleeping {
+		// Flag down
+		vector.StrokeLine(dst, mx+11, my-4, mx+17, my-4, 2.2, color.RGBA{239, 68, 68, 235}, true)
+	} else {
+		// Flag up!
+		vector.StrokeLine(dst, mx+11, my-4, mx+11, my-16, 2.5, color.RGBA{239, 68, 68, 255}, true)
+		vector.DrawFilledRect(dst, mx+11, my-16, 6, 4, color.RGBA{239, 68, 68, 255}, true)
+	}
 	// Door
 	doorCol := color.RGBA{120, 53, 15, 245}
 	if !sleeping {
@@ -369,27 +386,43 @@ func drawMarioItem(dst *ebiten.Image, kind string, cx, cy float32, elapsed float
 	}
 }
 
-// drawDirtMound renders a buried treasure dirt mound near the Minicasa.
-func drawDirtMound(dst *ebiten.Image, cx, cy float32, shiny, digging bool, elapsed float64) {
-	// Mound base
-	vector.DrawFilledCircle(dst, cx, cy+4, 20, color.RGBA{120, 53, 15, 235}, true)
-	vector.DrawFilledCircle(dst, cx-8, cy+7, 13, color.RGBA{146, 64, 14, 235}, true)
-	vector.DrawFilledCircle(dst, cx+8, cy+7, 13, color.RGBA{146, 64, 14, 235}, true)
-	vector.DrawFilledRect(dst, cx-22, cy+9, 44, 8, color.RGBA{92, 40, 10, 235}, true)
-	// Little pebbles
-	vector.DrawFilledCircle(dst, cx-6, cy+2, 3, color.RGBA{180, 83, 9, 240}, true)
-	vector.DrawFilledCircle(dst, cx+7, cy+4, 2.5, color.RGBA{180, 83, 9, 240}, true)
-
-	if shiny {
-		pulse := float32(0.5 + 0.5*math.Sin(elapsed*8))
-		a := uint8(160 + 95*pulse)
-		vector.StrokeCircle(dst, cx, cy, 24+3*pulse, 2.0, color.RGBA{250, 204, 21, a}, true)
-		vector.DrawFilledCircle(dst, cx, cy-14, 3.5, color.RGBA{253, 224, 71, a}, true)
+// drawDirtMound renders a compact (~22px) color-coded treasure mound near the Minicasa:
+// green = heal, brown = normal/fury, red = special/evolution.
+func drawDirtMound(dst *ebiten.Image, cx, cy float32, kind string, empty, digging bool, elapsed float64) {
+	if empty && !digging {
+		// Subtle flat pit while respawning
+		vector.DrawFilledCircle(dst, cx, cy+3, 9, color.RGBA{68, 34, 12, 160}, true)
+		vector.StrokeCircle(dst, cx, cy+3, 9, 1.2, color.RGBA{120, 53, 15, 180}, true)
+		return
 	}
+
+	var mainCol, darkCol, speckCol color.RGBA
+	switch kind {
+	case "green":
+		mainCol = color.RGBA{34, 197, 94, 240}
+		darkCol = color.RGBA{21, 128, 61, 240}
+		speckCol = color.RGBA{187, 247, 208, 240}
+	case "red":
+		mainCol = color.RGBA{239, 68, 68, 240}
+		darkCol = color.RGBA{185, 28, 28, 240}
+		speckCol = color.RGBA{253, 224, 71, 245}
+	default: // brown
+		mainCol = color.RGBA{161, 98, 7, 240}
+		darkCol = color.RGBA{113, 63, 18, 240}
+		speckCol = color.RGBA{217, 119, 6, 240}
+	}
+
+	vector.DrawFilledCircle(dst, cx, cy+2, 10, mainCol, true)
+	vector.DrawFilledCircle(dst, cx-5, cy+4, 6.5, darkCol, true)
+	vector.DrawFilledCircle(dst, cx+5, cy+4, 6.5, darkCol, true)
+	vector.DrawFilledRect(dst, cx-11, cy+5, 22, 4.5, darkCol, true)
+	vector.DrawFilledCircle(dst, cx-3, cy, 1.8, speckCol, true)
+	vector.DrawFilledCircle(dst, cx+4, cy+1, 1.8, speckCol, true)
+
 	if digging {
 		for i := -1; i <= 1; i++ {
-			dy := float32(math.Mod(elapsed*18+float64(i+2), 1.0) * 18)
-			vector.DrawFilledCircle(dst, cx+float32(i*10), cy-6-dy, 3.5, color.RGBA{146, 64, 14, 230}, true)
+			dy := float32(math.Mod(elapsed*18+float64(i+2), 1.0) * 14)
+			vector.DrawFilledCircle(dst, cx+float32(i*6), cy-4-dy, 2.5, mainCol, true)
 		}
 	}
 }
