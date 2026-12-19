@@ -79,6 +79,42 @@ export default {
       }
     }
 
+    if (url.pathname === "/leaderboard" && request.method === "GET") {
+      if (!env.DB) return jsonResp({ ok: true, entries: [] });
+      try {
+        const res = await env.DB.prepare(
+          "SELECT player_name, specie, boss_specie, time_sec, created_at FROM leaderboard ORDER BY time_sec ASC LIMIT 5"
+        ).all();
+        return jsonResp({ ok: true, entries: res.results || [] });
+      } catch {
+        return jsonResp({ ok: true, entries: [] });
+      }
+    }
+
+    if (url.pathname === "/score" && request.method === "POST") {
+      if (!env.DB) return jsonResp({ ok: false, error: "DB unavailable" }, 503);
+      try {
+        const body = (await request.json()) as {
+          playerName?: string;
+          specie?: string;
+          bossSpecie?: string;
+          timeSec?: number;
+        };
+        const playerName = (body.playerName || "Hero").trim().slice(0, 20);
+        const specie = (body.specie || "pikachu").trim().toLowerCase().slice(0, 24);
+        const bossSpecie = (body.bossSpecie || "charizard").trim().toLowerCase().slice(0, 24);
+        const timeSec = Math.max(1, Math.min(600, Math.round(Number(body.timeSec) || 30)));
+        await env.DB.prepare(
+          "INSERT INTO leaderboard (player_name, specie, boss_specie, time_sec) VALUES (?, ?, ?, ?)"
+        )
+          .bind(playerName, specie, bossSpecie, timeSec)
+          .run();
+        return jsonResp({ ok: true });
+      } catch {
+        return jsonResp({ ok: false, error: "Invalid score" }, 400);
+      }
+    }
+
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method Not Allowed", { status: 405, headers: CORS_HEADERS });
     }
