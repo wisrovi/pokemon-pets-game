@@ -243,3 +243,29 @@ func TestBossMushroomAndFireFlowerProgression(t *testing.T) {
 		t.Fatalf("expected Boss to acquire 30s Fire Flower, got flowerSec=%.1f", snap.Boss.FlowerSec)
 	}
 }
+
+func TestPlayerDigsAtBossHouseForHealOrEvolution(t *testing.T) {
+	eng := NewArenaEngine("DigLootHost")
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	eng.JoinPlayer("p2", "Mia", "charizard", "fire")
+	for i := 0; i < 40; i++ {
+		eng.Step(0.1)
+	}
+	eng.mu.Lock()
+	eng.players["p1"].x = eng.house.x - 40
+	eng.players["p1"].y = eng.house.y
+	eng.players["p1"].hp = 50
+	eng.mu.Unlock()
+
+	if !eng.TriggerAttack("p1") {
+		t.Fatal("expected TriggerAttack near house to excavate loot")
+	}
+	snap := eng.Snapshot()
+	if snap.Mode != "boss" || snap.House.Sleeping || snap.Boss == nil {
+		t.Fatalf("expected digging at house to wake Boss, got mode=%s sleeping=%v", snap.Mode, snap.House.Sleeping)
+	}
+	p1 := snap.Players[0]
+	if p1.HP <= 50 && p1.Rage == 0 && p1.Specie == "pikachu" {
+		t.Fatalf("expected excavated loot (heal, fury, or evolution), got %+v", p1)
+	}
+}
