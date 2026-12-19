@@ -329,6 +329,29 @@ a { color: inherit; text-decoration: none; }
 .setup-node p { margin: 0; color: var(--muted); font-size: 0.92rem; }
 .contact-feedback { font-weight: 800; font-size: 0.92rem; color: var(--green); min-height: 20px; }
 
+.hof-card, .wc-card {
+  background: var(--surface); border: 1.5px solid var(--border); border-radius: 22px;
+  padding: 20px; max-width: 920px; margin: 20px auto 0;
+}
+.hof-card h3 { margin: 0 0 12px; text-align: center; }
+.hof-list { display: grid; gap: 8px; }
+.hof-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px;
+  font-weight: 700; font-size: 0.92rem;
+}
+.wc-setup { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.wc-setup input, .wc-setup select {
+  background: var(--bg); color: var(--text); border: 1.5px solid var(--border);
+  border-radius: 12px; padding: 10px 12px; font: inherit;
+}
+.wc-status { text-align: center; margin: 14px 0; font-weight: 800; color: var(--accent-link); }
+.wc-pad {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around;
+  gap: 20px; padding: 18px; background: var(--bg); border: 1px solid var(--border); border-radius: 18px;
+}
+.wc-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
 .footer { border-top: 1px solid var(--border); padding: 26px 0; color: var(--muted); font-size: 0.9rem; }
 .footer-inner { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
