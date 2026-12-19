@@ -283,6 +283,14 @@ func drawMinicasa(dst *ebiten.Image, cx, cy float32, sleeping, shaking bool, ela
 		w := float32(i) * 1.45
 		vector.StrokeLine(dst, hx-w, hy-34+float32(i), hx+w, hy-34+float32(i), 2.0, color.RGBA{220, 38, 38, 245}, true)
 	}
+	// Neon cyan-gold eaves trim (matches app icon arena ring)
+	vector.StrokeLine(dst, hx-38, hy-8, hx+38, hy-8, 2.5, color.RGBA{56, 189, 248, 235}, true)
+	// Pokeball crest on the roof gable (game icon emblem)
+	drawPokeball(dst, hx, hy-16, 10, 0, 1.0)
+	// Golden lightning bolt emblem beside the door
+	vector.StrokeLine(dst, hx-18, hy+2, hx-23, hy+10, 2.5, color.RGBA{250, 204, 21, 250}, true)
+	vector.StrokeLine(dst, hx-23, hy+10, hx-17, hy+10, 2.5, color.RGBA{250, 204, 21, 250}, true)
+	vector.StrokeLine(dst, hx-17, hy+10, hx-22, hy+18, 2.5, color.RGBA{255, 255, 255, 245}, true)
 	// Door
 	doorCol := color.RGBA{120, 53, 15, 245}
 	if !sleeping {
@@ -358,5 +366,30 @@ func drawMarioItem(dst *ebiten.Image, kind string, cx, cy float32, elapsed float
 		vector.StrokeRect(dst, cx-10, y-8, 20, 22, 1.8, color.RGBA{255, 255, 255, 235}, true)
 		vector.StrokeLine(dst, cx-5, y+3, cx+5, y+3, 3.0, color.RGBA{255, 255, 255, 245}, true)
 		vector.StrokeLine(dst, cx, y-2, cx, y+8, 3.0, color.RGBA{255, 255, 255, 245}, true)
+	}
+}
+
+// drawDirtMound renders a buried treasure dirt mound near the Minicasa.
+func drawDirtMound(dst *ebiten.Image, cx, cy float32, shiny, digging bool, elapsed float64) {
+	// Mound base
+	vector.DrawFilledCircle(dst, cx, cy+4, 20, color.RGBA{120, 53, 15, 235}, true)
+	vector.DrawFilledCircle(dst, cx-8, cy+7, 13, color.RGBA{146, 64, 14, 235}, true)
+	vector.DrawFilledCircle(dst, cx+8, cy+7, 13, color.RGBA{146, 64, 14, 235}, true)
+	vector.DrawFilledRect(dst, cx-22, cy+9, 44, 8, color.RGBA{92, 40, 10, 235}, true)
+	// Little pebbles
+	vector.DrawFilledCircle(dst, cx-6, cy+2, 3, color.RGBA{180, 83, 9, 240}, true)
+	vector.DrawFilledCircle(dst, cx+7, cy+4, 2.5, color.RGBA{180, 83, 9, 240}, true)
+
+	if shiny {
+		pulse := float32(0.5 + 0.5*math.Sin(elapsed*8))
+		a := uint8(160 + 95*pulse)
+		vector.StrokeCircle(dst, cx, cy, 24+3*pulse, 2.0, color.RGBA{250, 204, 21, a}, true)
+		vector.DrawFilledCircle(dst, cx, cy-14, 3.5, color.RGBA{253, 224, 71, a}, true)
+	}
+	if digging {
+		for i := -1; i <= 1; i++ {
+			dy := float32(math.Mod(elapsed*18+float64(i+2), 1.0) * 18)
+			vector.DrawFilledCircle(dst, cx+float32(i*10), cy-6-dy, 3.5, color.RGBA{146, 64, 14, 230}, true)
+		}
 	}
 }
