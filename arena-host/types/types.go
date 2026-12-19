@@ -80,19 +80,27 @@ type ArenaEvent struct {
 }
 
 type BossView struct {
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
-	Specie     string  `json:"specie"`
-	Element    string  `json:"element"`
-	X          float64 `json:"x"`
-	Y          float64 `json:"y"`
-	Z          float64 `json:"z"`
-	FacingX    float64 `json:"facingX"`
-	FacingY    float64 `json:"facingY"`
-	HP         int     `json:"hp"`
-	MaxHP      int     `json:"maxHp"`
-	HitFlash   bool    `json:"hitFlash"`
-	ActionText string  `json:"actionText,omitempty"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Specie      string  `json:"specie"`
+	Element     string  `json:"element"`
+	X           float64 `json:"x"`
+	Y           float64 `json:"y"`
+	Z           float64 `json:"z"`
+	FacingX     float64 `json:"facingX"`
+	FacingY     float64 `json:"facingY"`
+	HP          int     `json:"hp"`
+	MaxHP       int     `json:"maxHp"`
+	Scale       float64 `json:"scale"`
+	MushroomSec float64 `json:"mushroomSec"`
+	FlowerSec   float64 `json:"flowerSec"`
+	DiggingItem string  `json:"diggingItem,omitempty"`
+	PetActive   bool    `json:"petActive"`
+	PetSpecie   string  `json:"petSpecie,omitempty"`
+	PetX        float64 `json:"petX,omitempty"`
+	PetY        float64 `json:"petY,omitempty"`
+	HitFlash    bool    `json:"hitFlash"`
+	ActionText  string  `json:"actionText,omitempty"`
 }
 
 type HouseView struct {
