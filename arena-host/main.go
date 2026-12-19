@@ -46,11 +46,37 @@ func (c *wsClient) sendJSON(v any) error {
 type HubServer struct {
 	eng      *engine.ArenaEngine
 	hostName string
+	lanIP    string
 	wsPort   int
 
 	mu      sync.Mutex
 	clients map[*wsClient]struct{}
 	cmd     *exec.Cmd
+}
+
+func detectLanIP() string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return "127.0.0.1"
+	}
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			if ipNet, ok := addr.(*net.IPNet); ok {
+				ip4 := ipNet.IP.To4()
+				if ip4 != nil && !ip4.IsLoopback() {
+					return ip4.String()
+				}
+			}
+		}
+	}
+	return "127.0.0.1"
 }
 
 func NewHubServer(hostName string, wsPort int) *HubServer {
@@ -64,6 +90,7 @@ func NewHubServer(hostName string, wsPort int) *HubServer {
 	return &HubServer{
 		eng:      engine.NewArenaEngine(hostName),
 		hostName: hostName,
+		lanIP:    detectLanIP(),
 		wsPort:   wsPort,
 		clients:  make(map[*wsClient]struct{}),
 	}
@@ -79,9 +106,46 @@ func (h *HubServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"hostType": "desktop_arena",
 		"platform": runtime.GOOS,
 		"hostName": h.hostName,
+		"lanIp":    h.lanIP,
+		"wsPort":   h.wsPort,
 		"players":  len(snap.Players),
 		"phase":    snap.Phase,
 	})
+}
+
+func (h *HubServer) handleReset(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	h.eng.ResetRound()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
+func (h *HubServer) handleSpawnBot(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Specie string `json:"specie"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	botID := h.eng.SpawnBot(body.Specie)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "botId": botID})
+}
+
+func (h *HubServer) handleRoot(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+	snap := h.eng.Snapshot()
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = fmt.Fprintf(w, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>wPokemon Kids Arena</title><style>body{font-family:system-ui,sans-serif;background:#090d16;color:#f8fafc;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}.card{background:#111827;border:2px solid #facc15;border-radius:20px;padding:28px;max-width:420px}.btn{display:inline-block;margin-top:14px;background:#facc15;color:#0f172a;padding:12px 20px;border-radius:12px;font-weight:800;text-decoration:none}</style></head><body><div class="card"><h1>⚡ wPokemon Kids Arena</h1><p>Host: <strong>%s</strong> • LAN IP: <strong>%s:%d</strong></p><p>Players: <strong>%d</strong> • Mode: <strong>%s</strong> • Phase: <strong>%s</strong></p><a class="btn" href="https://wpokemon-kids.wisrovi.dev/?ip=%s#web-controller">📱 Open Web Controller</a></div></body></html>`,
+		h.hostName, h.lanIP, h.wsPort, len(snap.Players), snap.Mode, snap.Phase, h.lanIP)
 }
 
 func (h *HubServer) handleMode(w http.ResponseWriter, r *http.Request) {
@@ -239,13 +303,22 @@ func (h *HubServer) handleWS(w http.ResponseWriter, r *http.Request) {
 			h.eng.MoveHouse(msg.DX, msg.DY)
 		case "MOUND_MOVE":
 			h.eng.MoveMound(msg.PlayerID, msg.DX, msg.DY)
+		case "SET_MODE":
+			if msg.Mode != "" {
+				h.eng.SetMode(msg.Mode)
+			}
+		case "SPAWN_BOT":
+			h.eng.SpawnBot(msg.Specie)
+		case "RESET_ROUND":
+			h.eng.ResetRound()
 		case "PING":
-			_ = client.sendJSON(map[string]any{"type": "PONG"})
+			_ = client.sendJSON(map[string]any{"type": "PONG", "ts": msg.TS})
 		}
 	}
 }
 
 func (h *HubServer) broadcast(snap types.ArenaSnapshot, includeAndroid bool) {
+	snap.LanIP = h.lanIP
 	h.mu.Lock()
 	list := make([]*wsClient, 0, len(h.clients))
 	for c := range h.clients {
@@ -394,17 +467,33 @@ func (h *HubServer) launchOverlayIfGUI() {
 	}
 }
 
-func newMux(h *HubServer) *http.ServeMux {
+func withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func newMux(h *HubServer) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("/", h.handleRoot)
 	mux.HandleFunc("/health", h.handleHealth)
 	mux.HandleFunc("/stats", h.handleStats)
 	mux.HandleFunc("/mode", h.handleMode)
+	mux.HandleFunc("/reset", h.handleReset)
+	mux.HandleFunc("/bot/spawn", h.handleSpawnBot)
 	mux.HandleFunc("/boss/click", h.handleBossClick)
 	mux.HandleFunc("/house/click", h.handleHouseClick)
 	mux.HandleFunc("/house/move", h.handleHouseMove)
 	mux.HandleFunc("/mound/move", h.handleMoundMove)
 	mux.HandleFunc("/ws", h.handleWS)
-	return mux
+	return withCORS(mux)
 }
 
 func main() {
