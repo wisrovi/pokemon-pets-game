@@ -1,0 +1,322 @@
+package com.wpipe.wpokemon.kids.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wpipe.wpokemon.kids.domain.ArenaStateView
+import com.wpipe.wpokemon.kids.domain.PlayerStateView
+import kotlin.math.hypot
+
+@Composable
+fun ControllerScreen(
+    myPlayerId: String,
+    mySpecie: String,
+    myName: String,
+    arenaState: ArenaStateView,
+    newlyUnlockedSpecie: String?,
+    onMove: (Float, Float, Boolean) -> Unit,
+    onAttack: () -> Unit,
+    onUltimate: () -> Unit,
+    onExitArena: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val me: PlayerStateView? = arenaState.players.firstOrNull { it.id == myPlayerId }
+    val hp = me?.hp ?: 100
+    val maxHp = (me?.maxHp ?: 100).coerceAtLeast(1)
+    val hearts = me?.hearts ?: 3
+    val rage = me?.rage ?: 0
+    val ultReady = me?.ultReady ?: false
+
+    // Vibrate when ultimate becomes ready
+    var prevUltReady by remember { mutableStateOf(false) }
+    LaunchedEffect(ultReady) {
+        if (ultReady && !prevUltReady) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        prevUltReady = ultReady
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0F172A), Color(0xFF1E293B))
+                )
+            )
+            .padding(14.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            // Top HUD Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF0B1220))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SpriteAvatar(specie = mySpecie, modifier = Modifier.size(44.dp))
+                    Column {
+                        Text(
+                            text = "$myName  ${"♥".repeat(hearts.coerceAtLeast(0))}",
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LinearProgressIndicator(
+                                progress = { (hp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f) },
+                                color = if (hp > 35) Color(0xFF22C55E) else Color(0xFFEF4444),
+                                trackColor = Color(0xFF334155),
+                                modifier = Modifier.width(120.dp).height(8.dp).clip(RoundedCornerShape(4.dp))
+                            )
+                            LinearProgressIndicator(
+                                progress = { (rage / 100f).coerceIn(0f, 1f) },
+                                color = Color(0xFFFACC15),
+                                trackColor = Color(0xFF334155),
+                                modifier = Modifier.width(90.dp).height(8.dp).clip(RoundedCornerShape(4.dp))
+                            )
+                        }
+                    }
+                }
+
+                val phaseText = when (arenaState.phase) {
+                    "warm_up" -> "CALENTAMIENTO (${arenaState.players.size} en arena)"
+                    "countdown" -> "¡LISTOS! ${arenaState.countdownSec}"
+                    "fighting" -> "⚔ PELEA • ${arenaState.timeLeftSec}s"
+                    "ended" -> "🏆 ${arenaState.winnerName}"
+                    else -> arenaState.phase.uppercase()
+                }
+                Text(
+                    text = phaseText,
+                    color = Color(0xFFFACC15),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp
+                )
+
+                Button(
+                    onClick = onExitArena,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF475569)),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text("Salir", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // Main Controls: Left Joystick | Right Attack & Ultimate
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Virtual Joystick
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    VirtualJoystick(
+                        onMove = { dx, dy, force -> onMove(dx, dy, force) }
+                    )
+                }
+
+                // Action Buttons
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    // Basic Attack Button
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAttack()
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C)),
+                        modifier = Modifier
+                            .size(132.dp)
+                            .border(4.dp, Color(0xFFFED7AA), CircleShape)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("⚔", fontSize = 34.sp)
+                            Text("ATACAR", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        }
+                    }
+
+                    // Ultimate / Rage Button
+                    Button(
+                        onClick = {
+                            if (ultReady) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onUltimate()
+                            }
+                        },
+                        enabled = ultReady,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFEAB308),
+                            disabledContainerColor = Color(0xFF334155)
+                        ),
+                        modifier = Modifier
+                            .size(142.dp)
+                            .border(
+                                width = if (ultReady) 5.dp else 2.dp,
+                                color = if (ultReady) Color.White else Color(0xFF64748B),
+                                shape = CircleShape
+                            )
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("⚡", fontSize = 36.sp)
+                            Text(
+                                text = if (ultReady) "¡SÚPER!" else "FURIA $rage%",
+                                color = if (ultReady) Color(0xFF0F172A) else Color(0xFFCBD5E1),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Match End Celebration Modal
+        if (arenaState.phase == "ended") {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xBB000000)),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color(0xFF1E293B),
+                    modifier = Modifier.border(3.dp, Color(0xFFFACC15), RoundedCornerShape(24.dp))
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(28.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = if (arenaState.winnerId == myPlayerId) "🏆 ¡GANASTE! 🏆" else "🎉 ¡BUEN COMBATE!",
+                            color = Color(0xFFFACC15),
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        if (arenaState.winnerName.isNotBlank()) {
+                            Text(
+                                text = "Ganador: ${arenaState.winnerName}",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (newlyUnlockedSpecie != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SpriteAvatar(specie = newlyUnlockedSpecie, modifier = Modifier.size(48.dp))
+                                Text(
+                                    text = "¡Nuevo sprite desbloqueado: ${newlyUnlockedSpecie.uppercase()}!",
+                                    color = Color(0xFF4ADE80),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Siguiente ronda en unos segundos...",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VirtualJoystick(
+    onMove: (Float, Float, Boolean) -> Unit
+) {
+    var knobOffset by remember { mutableStateOf(Offset.Zero) }
+    val maxRadiusPx = 110f
+
+    Box(
+        modifier = Modifier
+            .size(220.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF0F172A).copy(alpha = 0.7f))
+            .border(3.dp, Color(0xFF38BDF8).copy(alpha = 0.7f), CircleShape)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = {
+                        knobOffset = Offset.Zero
+                        onMove(0f, 0f, true)
+                    },
+                    onDragCancel = {
+                        knobOffset = Offset.Zero
+                        onMove(0f, 0f, true)
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        val next = knobOffset + dragAmount
+                        val dist = hypot(next.x, next.y)
+                        val clamped = if (dist > maxRadiusPx) {
+                            Offset(next.x / dist * maxRadiusPx, next.y / dist * maxRadiusPx)
+                        } else {
+                            next
+                        }
+                        knobOffset = clamped
+                        onMove(clamped.x / maxRadiusPx, clamped.y / maxRadiusPx, false)
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(
+                color = Color(0xFF1E293B),
+                radius = size.minDimension / 2.2f,
+                center = center
+            )
+            drawCircle(
+                color = Color(0xFF38BDF8),
+                radius = 44f,
+                center = center + knobOffset
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.6f),
+                radius = 18f,
+                center = center + knobOffset
+            )
+        }
+    }
+}
