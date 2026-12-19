@@ -421,3 +421,36 @@ func TestBossExclusiveMoundHighHPAndUniqueSpecie(t *testing.T) {
 		t.Fatalf("expected boss to evolve from %s at boss_evo mound", initSp)
 	}
 }
+
+func TestElementalMultiplierBotAndReset(t *testing.T) {
+	if ElementalMultiplier("electric", "water") != 1.25 {
+		t.Fatal("expected electric > water = 1.25")
+	}
+	if ElementalMultiplier("water", "fire") != 1.25 {
+		t.Fatal("expected water > fire = 1.25")
+	}
+	if ElementalMultiplier("fire", "grass") != 1.25 {
+		t.Fatal("expected fire > grass = 1.25")
+	}
+	if ElementalMultiplier("grass", "electric") != 1.25 {
+		t.Fatal("expected grass > electric = 1.25")
+	}
+	if ElementalMultiplier("fire", "water") != 1.0 {
+		t.Fatal("expected fire vs water = 1.0")
+	}
+
+	eng := NewArenaEngine("BotHost")
+	botID := eng.SpawnBot("pikachu")
+	if botID == "" || len(eng.Snapshot().Players) != 1 {
+		t.Fatalf("expected 1 spawned bot, got %+v", eng.Snapshot().Players)
+	}
+	eng.SetMode("boss")
+	for i := 0; i < 10; i++ {
+		eng.Step(0.05)
+	}
+	eng.ResetRound()
+	snap := eng.Snapshot()
+	if snap.Phase != "warm_up" || snap.Mode != "pvp" || len(snap.Players) != 0 {
+		t.Fatalf("expected ResetRound to clear bots and return to warm_up/pvp, got %+v", snap)
+	}
+}
