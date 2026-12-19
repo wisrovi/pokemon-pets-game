@@ -67,6 +67,14 @@ type confettiDot struct {
 	col    color.RGBA
 }
 
+type shockBurst struct {
+	x, y float64
+	elem string
+	age  float64
+	ttl  float64
+	ring bool
+}
+
 type OverlayGame struct {
 	mu           sync.RWMutex
 	snap         types.ArenaSnapshot
@@ -78,11 +86,15 @@ type OverlayGame struct {
 	lastEventID  int64
 	popups       []floatText
 	confetti     []confettiDot
+	bursts       []shockBurst
 	wallFlash    float64
 	elapsed      float64
+	frameCount   int
+	rng          *rand.Rand
 	focusGuarded bool
 	prevFocus    uintptr
 	wasClicking  bool
+	prevBossZ    float64
 	bossClickCh  chan struct{}
 }
 
@@ -94,6 +106,7 @@ func NewOverlayGame(w, h int) *OverlayGame {
 		sprites:     make(map[string][4][]*ebiten.Image),
 		fontFace:    &text.GoTextFace{Source: src, Size: 14},
 		bigFontFace: &text.GoTextFace{Source: src, Size: 42},
+		rng:         rand.New(rand.NewSource(time.Now().UnixNano())),
 		bossClickCh: make(chan struct{}, 4),
 	}
 	return g
@@ -215,6 +228,15 @@ func (g *OverlayGame) startWSClient(wsURL string) {
 						if ev.Kind == "match_end" {
 							g.spawnConfettiLocked()
 						}
+						if ev.Kind == "damage" || ev.Kind == "ultimate" || ev.Kind == "ko" {
+							g.bursts = append(g.bursts, shockBurst{
+								x:    ev.X,
+								y:    ev.Y,
+								elem: ev.Element,
+								ttl:  0.35,
+								ring: ev.Kind == "ultimate",
+							})
+						}
 						if ev.Text != "" && ev.Kind != "spawn" {
 							sc := 1.0
 							if ev.Kind == "ultimate" || ev.Kind == "match_end" {
@@ -265,6 +287,7 @@ func (g *OverlayGame) Update() error {
 	}
 	dt := 1.0 / 60.0
 	g.elapsed += dt
+	g.frameCount++
 
 	// Detect left-click on the Boss (rising edge) even with click-through overlay
 	cx, cy, clicking := getLeftClickPos()
@@ -317,6 +340,29 @@ func (g *OverlayGame) Update() error {
 	}
 	g.confetti = keptConf
 
+	if g.snap.Boss != nil {
+		if g.prevBossZ > 5 && g.snap.Boss.Z <= 0.1 {
+			g.bursts = append(g.bursts, shockBurst{
+				x:    g.snap.Boss.X,
+				y:    g.snap.Boss.Y + 20,
+				elem: g.snap.Boss.Element,
+				ttl:  0.45,
+				ring: true,
+			})
+		}
+		g.prevBossZ = g.snap.Boss.Z
+	}
+
+	keptBursts := g.bursts[:0]
+	for i := range g.bursts {
+		b := &g.bursts[i]
+		b.age += dt
+		if b.age < b.ttl {
+			keptBursts = append(keptBursts, *b)
+		}
+	}
+	g.bursts = keptBursts
+
 	return nil
 }
 
@@ -331,6 +377,7 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 	snap := g.snap
 	popups := append([]floatText(nil), g.popups...)
 	confetti := append([]confettiDot(nil), g.confetti...)
+	bursts := append([]shockBurst(nil), g.bursts...)
 	wallFlash := g.wallFlash
 	g.mu.RUnlock()
 
@@ -384,18 +431,22 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		g.drawCenteredText(screen, label, px, py+bob-28, color.RGBA{255, 255, 255, 240})
 	}
 
-	// 4. Projectiles & Ultimates
+	// 4. Anime-Style Elemental Projectiles & Ultimates
 	for _, pr := range snap.Projectiles {
 		px, py := g.toScreen(pr.X, pr.Y, sx, sy, shakeX, shakeY)
-		col := elementColor(pr.Element)
-		r := float32(pr.Radius * sx)
-		if pr.IsUltimate {
-			vector.DrawFilledCircle(screen, px, py, r*1.35, color.RGBA{col.R, col.G, col.B, 110}, true)
-			vector.DrawFilledCircle(screen, px, py, r, col, true)
-			vector.DrawFilledCircle(screen, px, py, r*0.45, color.RGBA{255, 255, 255, 240}, true)
-		} else {
-			vector.DrawFilledCircle(screen, px, py, r, col, true)
-			vector.StrokeCircle(screen, px, py, r+2, 1.5, color.RGBA{255, 255, 255, 200}, true)
+		drawKidsProjectile(screen, pr, px, py, g.frameCount, g.rng)
+	}
+
+	// 4b. Impact starbursts & Boss landing shockwaves
+	for _, b := range bursts {
+		bx, by := g.toScreen(b.x, b.y, sx, sy, shakeX, shakeY)
+		frac := float32(1.0 - b.age/b.ttl)
+		drawHitBurst(screen, bx, by, b.elem, frac)
+		if b.ring {
+			r := float32(24 + (1.0-frac)*110)
+			col := elementColor(b.elem)
+			col.A = uint8(220 * frac)
+			vector.StrokeCircle(screen, bx, by, r, 4.0, col, true)
 		}
 	}
 
