@@ -122,7 +122,10 @@ class MainActivity : ComponentActivity() {
                         onStopHost = {
                             mobileHost.stop()
                             hostingMobileArena = false
-                        }
+                        },
+                        onWakeBoss = { mobileHost.wakeBoss() },
+                        onSpawnBot = { mobileHost.spawnBot() },
+                        onResetRound = { mobileHost.resetRound() }
                     )
                 } else if (!inArena) {
                     LobbyScreen(
