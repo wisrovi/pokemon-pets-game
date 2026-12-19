@@ -1,0 +1,341 @@
+package main
+
+import (
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"time"
+	"wpokemon-kids-arena/engine"
+	"wpokemon-kids-arena/types"
+
+	"github.com/gorilla/websocket"
+)
+
+//go:embed embed_overlay.bin
+var embeddedOverlay []byte
+
+var upgrader = websocket.Upgrader{
+	CheckOrigin: func(r *http.Request) bool { return true },
+}
+
+type wsClient struct {
+	conn     *websocket.Conn
+	role     string // android_controller, overlay
+	playerID string
+	writeMu  sync.Mutex
+}
+
+func (c *wsClient) sendJSON(v any) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	_ = c.conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	return c.conn.WriteJSON(v)
+}
+
+type HubServer struct {
+	eng      *engine.ArenaEngine
+	hostName string
+	wsPort   int
+
+	mu      sync.Mutex
+	clients map[*wsClient]struct{}
+	cmd     *exec.Cmd
+}
+
+func NewHubServer(hostName string, wsPort int) *HubServer {
+	if hostName == "" {
+		if h, err := os.Hostname(); err == nil && h != "" {
+			hostName = h
+		} else {
+			hostName = "wPokemon-Kids-Arena"
+		}
+	}
+	return &HubServer{
+		eng:      engine.NewArenaEngine(hostName),
+		hostName: hostName,
+		wsPort:   wsPort,
+		clients:  make(map[*wsClient]struct{}),
+	}
+}
+
+func (h *HubServer) handleHealth(w http.ResponseWriter, r *http.Request) {
+	snap := h.eng.Snapshot()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"ok":       true,
+		"mode":     "kids-arena-host",
+		"hostType": "desktop_arena",
+		"platform": runtime.GOOS,
+		"hostName": h.hostName,
+		"players":  len(snap.Players),
+		"phase":    snap.Phase,
+	})
+}
+
+func (h *HubServer) handleStats(w http.ResponseWriter, r *http.Request) {
+	snap := h.eng.Snapshot()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(snap)
+}
+
+func (h *HubServer) handleWS(w http.ResponseWriter, r *http.Request) {
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	role := r.URL.Query().Get("role")
+	if role == "" {
+		role = "android_controller"
+	}
+	client := &wsClient{conn: conn, role: role}
+
+	h.mu.Lock()
+	h.clients[client] = struct{}{}
+	h.mu.Unlock()
+
+	_ = client.sendJSON(h.eng.Snapshot())
+
+	defer func() {
+		h.mu.Lock()
+		delete(h.clients, client)
+		h.mu.Unlock()
+		if client.playerID != "" && client.role != "overlay" {
+			h.eng.LeavePlayer(client.playerID)
+		}
+		_ = conn.Close()
+	}()
+
+	for {
+		var msg types.ClientMessage
+		if err := conn.ReadJSON(&msg); err != nil {
+			return
+		}
+		switch msg.Type {
+		case "JOIN_ARENA":
+			if msg.PlayerID != "" {
+				client.playerID = msg.PlayerID
+				h.eng.JoinPlayer(msg.PlayerID, msg.PlayerName, msg.Specie, msg.Element)
+			}
+		case "INPUT_MOVE":
+			pid := msg.PlayerID
+			if pid == "" {
+				pid = client.playerID
+			}
+			h.eng.SetMoveInput(pid, msg.DX, msg.DY)
+		case "INPUT_ATTACK":
+			pid := msg.PlayerID
+			if pid == "" {
+				pid = client.playerID
+			}
+			h.eng.TriggerAttack(pid)
+		case "INPUT_ULTIMATE":
+			pid := msg.PlayerID
+			if pid == "" {
+				pid = client.playerID
+			}
+			h.eng.TriggerUltimate(pid)
+		case "LEAVE_ARENA":
+			pid := msg.PlayerID
+			if pid == "" {
+				pid = client.playerID
+			}
+			h.eng.LeavePlayer(pid)
+		case "PING":
+			_ = client.sendJSON(map[string]any{"type": "PONG"})
+		}
+	}
+}
+
+func (h *HubServer) broadcast(snap types.ArenaSnapshot, includeAndroid bool) {
+	h.mu.Lock()
+	list := make([]*wsClient, 0, len(h.clients))
+	for c := range h.clients {
+		list = append(list, c)
+	}
+	h.mu.Unlock()
+
+	for _, c := range list {
+		if c.role != "overlay" && !includeAndroid {
+			continue
+		}
+		_ = c.sendJSON(snap)
+	}
+}
+
+func (h *HubServer) startSimulationLoop(stopCh <-chan struct{}) {
+	ticker := time.NewTicker(16 * time.Millisecond)
+	defer ticker.Stop()
+	last := time.Now()
+	frame := 0
+	for {
+		select {
+		case <-stopCh:
+			return
+		case now := <-ticker.C:
+			dt := now.Sub(last).Seconds()
+			last = now
+			h.eng.Step(dt)
+			frame++
+			snap := h.eng.Snapshot()
+			h.broadcast(snap, frame%3 == 0) // 60Hz to overlay, 20Hz to Android
+		}
+	}
+}
+
+func (h *HubServer) startUDPDiscovery(udpPort int, stopCh <-chan struct{}) {
+	addr, err := net.ResolveUDPAddr("udp4", fmt.Sprintf(":%d", udpPort))
+	if err != nil {
+		log.Printf("UDP resolve warn: %v", err)
+		return
+	}
+	conn, err := net.ListenUDP("udp4", addr)
+	if err != nil {
+		log.Printf("UDP listen warn: %v", err)
+		return
+	}
+	defer conn.Close()
+
+	// Periodic broadcast beacon
+	go func() {
+		bcastAddr, err := net.ResolveUDPAddr("udp4", fmt.Sprintf("255.255.255.255:%d", udpPort))
+		if err != nil {
+			return
+		}
+		t := time.NewTicker(1500 * time.Millisecond)
+		defer t.Stop()
+		for {
+			select {
+			case <-stopCh:
+				return
+			case <-t.C:
+				snap := h.eng.Snapshot()
+				beacon := types.DiscoveryBeacon{
+					Type:     "WPOKEMON_KIDS_HOST",
+					HostType: "desktop_arena",
+					HostName: h.hostName,
+					WSPort:   h.wsPort,
+					Players:  len(snap.Players),
+					Phase:    snap.Phase,
+				}
+				if data, err := json.Marshal(beacon); err == nil {
+					_, _ = conn.WriteToUDP(data, bcastAddr)
+				}
+			}
+		}
+	}()
+
+	buf := make([]byte, 512)
+	for {
+		select {
+		case <-stopCh:
+			return
+		default:
+			_ = conn.SetReadDeadline(time.Now().Add(1 * time.Second))
+			n, remote, err := conn.ReadFromUDP(buf)
+			if err != nil || n == 0 {
+				continue
+			}
+			msg := string(buf[:n])
+			if msg == "WPOKEMON_KIDS_DISCOVER" {
+				snap := h.eng.Snapshot()
+				beacon := types.DiscoveryBeacon{
+					Type:     "WPOKEMON_KIDS_HOST",
+					HostType: "desktop_arena",
+					HostName: h.hostName,
+					WSPort:   h.wsPort,
+					Players:  len(snap.Players),
+					Phase:    snap.Phase,
+				}
+				if data, err := json.Marshal(beacon); err == nil {
+					_, _ = conn.WriteToUDP(data, remote)
+				}
+			}
+		}
+	}
+}
+
+func ensureOverlayBinary() string {
+	if len(embeddedOverlay) < 1024 {
+		return ""
+	}
+	sum := sha256.Sum256(embeddedOverlay)
+	tag := hex.EncodeToString(sum[:6])
+	ext := ""
+	if runtime.GOOS == "windows" {
+		ext = ".exe"
+	}
+	outPath := filepath.Join(os.TempDir(), fmt.Sprintf("wpokemon_kids_overlay_%s%s", tag, ext))
+	if st, err := os.Stat(outPath); err == nil && st.Size() == int64(len(embeddedOverlay)) {
+		return outPath
+	}
+	if err := os.WriteFile(outPath, embeddedOverlay, 0o755); err != nil {
+		return ""
+	}
+	return outPath
+}
+
+func (h *HubServer) launchOverlayIfGUI() {
+	hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
+	if !hasGui {
+		return
+	}
+	binPath := ensureOverlayBinary()
+	if binPath == "" {
+		return
+	}
+	cmd := exec.Command(binPath)
+	cmd.Env = append(os.Environ(), fmt.Sprintf("WPOKEMON_HOST_WS=ws://127.0.0.1:%d/ws?role=overlay", h.wsPort))
+	if err := cmd.Start(); err == nil {
+		h.mu.Lock()
+		h.cmd = cmd
+		h.mu.Unlock()
+		go func() {
+			_ = cmd.Wait()
+		}()
+	}
+}
+
+func newMux(h *HubServer) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", h.handleHealth)
+	mux.HandleFunc("/stats", h.handleStats)
+	mux.HandleFunc("/ws", h.handleWS)
+	return mux
+}
+
+func main() {
+	wsPort := flag.Int("port", types.WebSocketPort, "WebSocket/HTTP port")
+	udpPort := flag.Int("udp-port", types.DiscoveryPort, "UDP discovery port")
+	hostName := flag.String("name", "", "Host display name")
+	headless := flag.Bool("headless", false, "Run without launching GUI overlay")
+	flag.Parse()
+
+	hub := NewHubServer(*hostName, *wsPort)
+	stopCh := make(chan struct{})
+	defer close(stopCh)
+
+	go hub.startSimulationLoop(stopCh)
+	go hub.startUDPDiscovery(*udpPort, stopCh)
+
+	if !*headless {
+		go func() {
+			time.Sleep(250 * time.Millisecond)
+			hub.launchOverlayIfGUI()
+		}()
+	}
+
+	addr := fmt.Sprintf("0.0.0.0:%d", *wsPort)
+	log.Printf("wPokemon Kids Arena Host listening on %s (UDP discovery :%d)", addr, *udpPort)
+	log.Fatal(http.ListenAndServe(addr, newMux(hub)))
+}
