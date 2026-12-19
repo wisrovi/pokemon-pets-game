@@ -92,7 +92,7 @@ fun MobileArenaScreen(
                 modifier = Modifier.offset { IntOffset(bx - 60, by - 85) }.width(120.dp)
             ) {
                 Text(
-                    text = "👹 BOSS",
+                    text = "👹 ${snapshot.boss.specie.uppercase()}",
                     color = Color(0xFFFACC15),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Black
@@ -105,7 +105,7 @@ fun MobileArenaScreen(
                 )
                 Spacer(Modifier.height(2.dp))
                 SpriteAvatar(
-                    specie = "charizard",
+                    specie = snapshot.boss.specie,
                     modifier = Modifier.size(58.dp)
                 )
             }
