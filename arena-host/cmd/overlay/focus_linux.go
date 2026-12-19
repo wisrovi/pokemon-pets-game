@@ -77,7 +77,7 @@ static int getLeftClickPosX11(int *outX, int *outY) {
 	if (!dpy) return 0;
 	Window root = DefaultRootWindow(dpy);
 	if (!cachedOverlayWin) {
-		cachedOverlayWin = findWindowByTitle(dpy, root, "wPokemon Arena");
+		cachedOverlayWin = findWindowByTitle(dpy, root, "wPokemon Kids Arena");
 	}
 	Window target = cachedOverlayWin ? cachedOverlayWin : root;
 	Window rRet = 0, cRet = 0;
