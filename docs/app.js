@@ -2150,6 +2150,11 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
       ws.onmessage = (ev) => {
         try {
           const st = JSON.parse(ev.data);
+          if (st.type === "PONG" && st.ts) {
+            const ms = Math.max(1, Date.now() - Number(st.ts));
+            if (pingBadge) { pingBadge.hidden = false; pingBadge.textContent = `🟢 LAN ${ms}ms`; }
+            return;
+          }
           if (st.type === "ARENA_STATE" && Array.isArray(st.players)) {
             const me = st.players.find((p) => p.id === pid);
             if (me) {
@@ -2520,8 +2525,21 @@ renderTeamBuilder();
   playSfx("evolve");
 });
 
-document.getElementById("wcPingBtn")?.addEventListener("click", () => {
+document.getElementById("wcPingBtn")?.addEventListener("click", async () => {
   const badge = document.getElementById("wcPingBadge");
+  const ip = document.getElementById("wcIp")?.value?.trim() || "127.0.0.1";
+  const t0 = Date.now();
+  try {
+    const r = await fetch(`http://${ip}:47851/health`, { signal: AbortSignal.timeout(1500) });
+    if (r.ok) {
+      const d = await r.json();
+      if (badge) {
+        badge.hidden = false;
+        badge.textContent = `🟢 ${d.hostName} (${Date.now() - t0}ms • ${d.players}P)`;
+      }
+      return;
+    }
+  } catch {}
   if (badge) {
     badge.hidden = false;
     badge.textContent = navigator.onLine ? "🟢 LAN Ready (~5ms)" : "🟡 Local Wi-Fi Mode";
