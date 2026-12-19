@@ -1712,10 +1712,20 @@ function updateBannerText() {
       android: "📱 Detectamos Android: descarga el APK directamente o escanea el QR.",
       linux: "🐧 Detectamos Linux: usa el comando de 1 línea o descarga el binario.",
       windows: "🪟 Detectamos Windows: descarga el .EXE o usa PowerShell."
+    },
+    pt: {
+      android: "📱 Android detetado: transfira o APK diretamente ou leia o QR.",
+      linux: "🐧 Linux detetado: use o instalador de 1 linha ou transfira o binário.",
+      windows: "🪟 Windows detetado: transfira o .EXE ou execute o PowerShell."
+    },
+    fr: {
+      android: "📱 Android détecté : téléchargez l'APK directement ou scannez le QR.",
+      linux: "🐧 Linux détecté : utilisez la commande en 1 ligne ou téléchargez le binaire.",
+      windows: "🪟 Windows détecté : téléchargez le .EXE ou exécutez PowerShell."
     }
   };
   const banner = document.getElementById("detectedBanner");
-  if (banner) banner.textContent = labels[currentLang][os];
+  if (banner) banner.textContent = (labels[currentLang] || labels.en)[os];
 }
 
 function highlightOS() {
@@ -1738,7 +1748,7 @@ async function loadStatsAndVersion() {
       if (badge) {
         badge.setAttribute("data-en", `✅ Version ${data.version} live on Cloudflare R2 • Updated ${data.updatedAt}`);
         badge.setAttribute("data-es", `✅ Versión ${data.version} activa en Cloudflare R2 • Actualizado ${data.updatedAt}`);
-        badge.textContent = badge.getAttribute(`data-${currentLang}`);
+        badge.textContent = badge.getAttribute(`data-${currentLang}`) || badge.getAttribute("data-en");
       }
       if (data.files) {
         for (const [name, info] of Object.entries(data.files)) {
@@ -2312,7 +2322,7 @@ document.getElementById("backToTop")?.addEventListener("click", () => window.scr
   };
   function setMix(key) {
     const h = document.getElementById("deviceMixerHint");
-    if (h && mixHints[key]) h.textContent = mixHints[key][currentLang];
+    if (h && mixHints[key]) h.textContent = mixHints[key][currentLang] || mixHints[key].en;
   }
   setMix("win-and");
   document.querySelectorAll("#deviceMixer .tab-btn").forEach((b) => {
