@@ -605,6 +605,14 @@ a { color: inherit; text-decoration: none; }
   background-image: radial-gradient(circle at 20% 20%, rgba(250, 204, 21, 0.08), transparent 40%),
                     radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.1), transparent 40%);
 }
+section[id] { scroll-margin-top: 76px; }
+.skip-link {
+  position: absolute; left: -9999px; top: 8px; z-index: 90;
+  background: var(--gold); color: #0f172a; padding: 8px 14px; border-radius: 10px; font-weight: 900;
+}
+.skip-link:focus { left: 12px; }
+.install-card, .setup-node, .faq-item { transition: transform 0.18s ease, border-color 0.18s ease; }
+.install-card:hover, .setup-node:hover { transform: translateY(-3px); }
 .print-only-flyer { display: none; text-align: center; padding: 20px; border: 2px dashed #000; margin-bottom: 20px; }
 .video-desc-text { margin-top: 8px; font-size: 0.86rem; color: var(--muted); text-align: center; }
 .top-stat-tag { display: inline-block; font-size: 0.68rem; font-weight: 900; color: var(--gold); margin-top: 2px; }
