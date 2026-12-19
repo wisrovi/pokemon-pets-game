@@ -91,6 +91,8 @@ type OverlayGame struct {
 	elapsed      float64
 	frameCount   int
 	rng          *rand.Rand
+	sfx          *soundFX
+	lastCountdown int
 	focusGuarded bool
 	prevFocus    uintptr
 	wasClicking     bool
@@ -119,6 +121,7 @@ func NewOverlayGame(w, h int) *OverlayGame {
 		fontFace:     &text.GoTextFace{Source: src, Size: 14},
 		bigFontFace:  &text.GoTextFace{Source: src, Size: 42},
 		rng:          rand.New(rand.NewSource(time.Now().UnixNano())),
+		sfx:          newSoundFX(os.Getenv("WPOKEMON_MUTE") != "1"),
 		bossClickCh:  make(chan struct{}, 4),
 		houseClickCh: make(chan struct{}, 4),
 		houseMoveCh:  make(chan [2]float64, 8),
@@ -249,9 +252,23 @@ func (g *OverlayGame) startWSClient(wsURL string) {
 						g.lastEventID = ev.ID
 						if ev.Kind == "wall_hit" {
 							g.wallFlash = 0.35
+							g.sfx.playDodge()
 						}
 						if ev.Kind == "match_end" {
 							g.spawnConfettiLocked()
+							g.sfx.playWin()
+						}
+						if ev.Kind == "pickup" {
+							g.sfx.playPickup()
+						}
+						if ev.Kind == "damage" {
+							g.sfx.playHit(strings.Contains(ev.Text, "CRIT") || strings.Contains(ev.Text, "!!"))
+						}
+						if ev.Kind == "ultimate" {
+							g.sfx.playUltimate()
+						}
+						if ev.Kind == "ko" {
+							g.sfx.playKO()
 						}
 						if ev.Kind == "damage" || ev.Kind == "ultimate" || ev.Kind == "ko" {
 							g.bursts = append(g.bursts, shockBurst{
@@ -475,14 +492,31 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 	for _, m := range snap.Mounds {
 		mx, my := g.toScreen(m.X, m.Y, sx, sy, shakeX, shakeY)
 		drawDirtMound(screen, mx, my, m.Kind, m.Empty, m.Digging, g.elapsed)
+		if !m.Empty {
+			mLbl := "+FURY"
+			mCol := color.RGBA{251, 191, 36, 230}
+			switch m.Kind {
+			case "green":
+				mLbl, mCol = "+HP", color.RGBA{74, 222, 128, 230}
+			case "red":
+				mLbl, mCol = "EVOLVE", color.RGBA{248, 113, 113, 230}
+			case "boss_evo":
+				mLbl, mCol = "BOSS 4x", color.RGBA{192, 132, 252, 230}
+			}
+			g.drawCenteredText(screen, mLbl, mx, my+16, mCol)
+		}
 	}
 	if snap.House != nil {
 		hx, hy := g.toScreen(snap.House.X, snap.House.Y, sx, sy, shakeX, shakeY)
 		drawMinicasa(screen, hx, hy, snap.House.Sleeping, snap.House.Shaking, g.elapsed)
-		g.drawCenteredText(screen, "wPokemon-Kids", hx-44, hy+30, color.RGBA{254, 243, 199, 235})
+		g.drawCenteredText(screen, "wPokemon-Kids", hx, hy+30, color.RGBA{254, 243, 199, 245})
 		if snap.House.Sleeping {
 			bobZ := float32(math.Sin(g.elapsed*3) * 5)
-			g.drawCenteredText(screen, "Zzz", hx+22, hy-48+bobZ, color.RGBA{250, 204, 21, 235})
+			g.drawCenteredText(screen, "Zzz", hx+22, hy-48+bobZ, color.RGBA{250, 204, 21, 245})
+			if len(snap.Players) > 0 {
+				ringR := float32(54 + 6*math.Sin(g.elapsed*4))
+				vector.StrokeCircle(screen, hx, hy, ringR, 2.0, color.RGBA{250, 204, 21, 120}, true)
+			}
 		}
 	}
 
@@ -526,10 +560,19 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		playerTargetPx = 62.0
 	}
 	for _, pl := range snap.Players {
-		if pl.State == "ko" || pl.State == "respawning" {
+		px, py := g.toScreen(pl.X, pl.Y, sx, sy, shakeX, shakeY)
+		if pl.State == "ko" {
 			continue
 		}
-		px, py := g.toScreen(pl.X, pl.Y, sx, sy, shakeX, shakeY)
+		if pl.State == "respawning" {
+			drawPokeball(screen, px, py, 16, 0.15, 0.85)
+			vector.StrokeCircle(screen, px, py, float32(24+4*math.Sin(g.elapsed*8)), 2.2, color.RGBA{250, 204, 21, 200}, true)
+			g.drawCenteredText(screen, fmt.Sprintf("RESPAWN %.0fs", math.Ceil(pl.RespawnSec)), px, py-34, color.RGBA{250, 204, 21, 255})
+			continue
+		}
+
+		// Soft elliptical ground shadow
+		vector.DrawFilledCircle(screen, px, py+24, 22, color.RGBA{15, 23, 42, 115}, true)
 
 		// Magnet tether line
 		if pl.MagnetPulled {
@@ -584,13 +627,31 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 			drawProtectShield(screen, px, py, 0.45)
 		}
 
-		// Kid-friendly HUD above sprite: Name + Hearts + HP + Rage
-		hudW := float32(106)
+		// Kid-friendly HUD above sprite: Name + Element Icon + Hearts + HP + Rage (clamped in viewport)
+		hudW := float32(114)
 		hudX := px - hudW/2
-		hudY := py - 72
-		drawRoundedPill(screen, hudX, hudY, hudW, 20, color.RGBA{15, 23, 42, 210}, elementColor(pl.Element), 0, 0, false)
+		if hudX < 6 {
+			hudX = 6
+		}
+		if hudX+hudW > float32(g.screenW)-6 {
+			hudX = float32(g.screenW) - 6 - hudW
+		}
+		hudY := py - 74
+		if hudY < 46 {
+			hudY = py + 42
+		}
+		drawRoundedPill(screen, hudX, hudY, hudW, 20, color.RGBA{15, 23, 42, 220}, elementColor(pl.Element), 0, 0, false)
+		drawMiniElemIcon(screen, hudX+11, hudY+10, pl.Element)
 		heartsStr := strings.Repeat("♥", max(0, pl.Hearts))
-		g.drawCenteredText(screen, fmt.Sprintf("%s %s", pl.Name, heartsStr), px, hudY+3, color.RGBA{255, 255, 255, 255})
+		g.drawCenteredText(screen, fmt.Sprintf("%s %s", pl.Name, heartsStr), hudX+hudW/2+4, hudY+3, color.RGBA{255, 255, 255, 255})
+
+		if pl.Burned {
+			g.drawCenteredText(screen, "BURN", hudX+hudW/2, hudY-14, color.RGBA{249, 115, 22, 245})
+		} else if pl.Slowed {
+			g.drawCenteredText(screen, "SLOW", hudX+hudW/2, hudY-14, color.RGBA{125, 211, 252, 245})
+		} else if pl.UltReady {
+			g.drawCenteredText(screen, "SUPER READY!", hudX+hudW/2, hudY-14, color.RGBA{250, 204, 21, 255})
+		}
 
 		// HP bar
 		hpFrac := float32(pl.HP) / float32(max(1, pl.MaxHP))
@@ -674,15 +735,25 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 			drawMarioItem(screen, b.DiggingItem, bx, by-float32(44*scaleMult)-28, g.elapsed)
 		}
 
-		// Boss HUD + HP Bar
-		bhw := float32(180)
+		// Boss HUD + Segmented HP Bar
+		bhw := float32(204)
 		bhx := bx - bhw/2
-		bhy := by - float32(44*scaleMult) - 36
-		drawRoundedPill(screen, bhx, bhy, bhw, 22, color.RGBA{15, 23, 42, 225}, color.RGBA{168, 85, 247, 255}, 0, 0, false)
-		g.drawCenteredText(screen, fmt.Sprintf("👑 %s (%d/%d)", b.Name, b.HP, b.MaxHP), bx, bhy+4, color.RGBA{255, 255, 255, 255})
+		bhy := by - float32(44*scaleMult) - 38
+		bossBorder := color.RGBA{168, 85, 247, 255}
+		bossTitle := fmt.Sprintf("%s (%d/%d)", b.Name, b.HP, b.MaxHP)
+		if b.Enraged {
+			bossBorder = color.RGBA{239, 68, 68, 255}
+			bossTitle = "ENRAGED " + bossTitle
+		}
+		drawRoundedPill(screen, bhx, bhy, bhw, 22, color.RGBA{15, 23, 42, 230}, bossBorder, 0, 0, false)
+		g.drawCenteredText(screen, bossTitle, bx, bhy+4, color.RGBA{255, 255, 255, 255})
 		hpFrac := float32(b.HP) / float32(max(1, b.MaxHP))
-		vector.DrawFilledRect(screen, bhx+4, bhy+24, bhw-8, 8, color.RGBA{15, 23, 42, 220}, true)
-		vector.DrawFilledRect(screen, bhx+4, bhy+24, (bhw-8)*hpFrac, 8, color.RGBA{168, 85, 247, 255}, true)
+		vector.DrawFilledRect(screen, bhx+4, bhy+24, bhw-8, 8, color.RGBA{15, 23, 42, 225}, true)
+		barCol := color.RGBA{168, 85, 247, 255}
+		if b.Enraged {
+			barCol = color.RGBA{239, 68, 68, 255}
+		}
+		vector.DrawFilledRect(screen, bhx+4, bhy+24, (bhw-8)*hpFrac, 8, barCol, true)
 		if b.ActionText != "" {
 			g.drawCenteredText(screen, b.ActionText, bx, bhy-20, color.RGBA{250, 204, 21, 255})
 		}
@@ -719,10 +790,31 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		}
 	}
 	if banner != "" {
-		bw := float32(340)
+		bw := float32(360)
 		bx := float32(g.screenW)/2 - bw/2
-		drawRoundedPill(screen, bx, 12, bw, 30, color.RGBA{15, 23, 42, 220}, color.RGBA{250, 204, 21, 240}, 0, 0, false)
+		drawRoundedPill(screen, bx, 12, bw, 30, color.RGBA{15, 23, 42, 225}, color.RGBA{250, 204, 21, 245}, 0, 0, false)
 		g.drawCenteredText(screen, banner, float32(g.screenW)/2, 19, color.RGBA{255, 255, 255, 255})
+		if snap.LanIP != "" {
+			ipLbl := fmt.Sprintf("LAN: %s:%d • %s", snap.LanIP, types.WebSocketPort, strings.ToUpper(snap.Mode))
+			drawRoundedPill(screen, 12, 12, 210, 26, color.RGBA{15, 23, 42, 210}, color.RGBA{56, 189, 248, 220}, 0, 0, false)
+			g.drawCenteredText(screen, ipLbl, 117, 17, color.RGBA{186, 230, 253, 255})
+		}
+	}
+	if snap.Phase == "countdown" && snap.CountdownSec > 0 {
+		if snap.CountdownSec != g.lastCountdown {
+			g.lastCountdown = snap.CountdownSec
+			g.sfx.playCountdown()
+		}
+		g.drawBigCenteredText(screen, fmt.Sprintf("%d", snap.CountdownSec), float32(g.screenW)/2, float32(g.screenH)/2-40, color.RGBA{250, 204, 21, 255})
+	} else {
+		g.lastCountdown = 0
+	}
+	if snap.Phase == "ended" && snap.WinnerName != "" {
+		g.drawBigCenteredText(screen, strings.ToUpper(snap.WinnerName)+" WINS!", float32(g.screenW)/2, float32(g.screenH)/2-56, color.RGBA{250, 204, 21, 255})
+		if snap.WinnerDmg > 0 || snap.WinnerKills > 0 {
+			statTxt := fmt.Sprintf("KO: %d  •  DMG: %d", snap.WinnerKills, snap.WinnerDmg)
+			g.drawCenteredText(screen, statTxt, float32(g.screenW)/2, float32(g.screenH)/2+4, color.RGBA{255, 255, 255, 255})
+		}
 	}
 }
 
@@ -731,10 +823,32 @@ func (g *OverlayGame) drawCenteredText(dst *ebiten.Image, msg string, cx, y floa
 		return
 	}
 	w, _ := text.Measure(msg, g.fontFace, 0)
+	// Crisp dark drop-shadow so text stays readable on any desktop wallpaper
+	shOp := &text.DrawOptions{}
+	shOp.GeoM.Translate(float64(cx)-w/2+1.2, float64(y)+1.2)
+	shOp.ColorScale.ScaleWithColor(color.RGBA{0, 0, 0, col.A})
+	text.Draw(dst, msg, g.fontFace, shOp)
+
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(float64(cx)-w/2, float64(y))
 	op.ColorScale.ScaleWithColor(col)
 	text.Draw(dst, msg, g.fontFace, op)
+}
+
+func (g *OverlayGame) drawBigCenteredText(dst *ebiten.Image, msg string, cx, y float32, col color.RGBA) {
+	if g.bigFontFace == nil || msg == "" {
+		return
+	}
+	w, _ := text.Measure(msg, g.bigFontFace, 0)
+	shOp := &text.DrawOptions{}
+	shOp.GeoM.Translate(float64(cx)-w/2+2.5, float64(y)+2.5)
+	shOp.ColorScale.ScaleWithColor(color.RGBA{0, 0, 0, col.A})
+	text.Draw(dst, msg, g.bigFontFace, shOp)
+
+	op := &text.DrawOptions{}
+	op.GeoM.Translate(float64(cx)-w/2, float64(y))
+	op.ColorScale.ScaleWithColor(col)
+	text.Draw(dst, msg, g.bigFontFace, op)
 }
 
 func (g *OverlayGame) Layout(outsideWidth, outsideHeight int) (int, int) {
