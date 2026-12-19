@@ -690,7 +690,7 @@ func (e *ArenaEngine) TriggerAttack(id string) bool {
 		mx := e.house.x + m.offsetX
 		my := e.house.y + m.offsetY
 		if math.Hypot(f.x-mx, f.y-my) <= 44 && f.digCD <= 0 {
-			f.digCD = 10.0
+			f.digCD = 4.0
 			m.diggingTimer = 0.5
 			m.respawnTimer = 14.0
 			e.excavatePlayerLootLocked(f, m.kind, mx, my)
@@ -1810,7 +1810,7 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 	if e.mode == "boss" && e.boss != nil {
 		sc := 1.0
 		if e.boss.mushroomTimer > 0 {
-			sc = 5.0
+			sc = 4.0
 		}
 		bossView = &types.BossView{
 			ID:          e.boss.id,
