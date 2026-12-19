@@ -323,7 +323,10 @@ a { color: inherit; text-decoration: none; }
 .contact-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 
 .spotlight { position: relative; overflow: hidden; }
-.spotlight:hover { border-color: rgba(250, 204, 21, 0.55); }
+.spotlight:hover {
+  border-color: rgba(250, 204, 21, 0.55);
+  background-image: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(250, 204, 21, 0.08), transparent 70%);
+}
 
 .mini-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -563,6 +566,12 @@ a { color: inherit; text-decoration: none; }
 @media (orientation: landscape) and (max-height: 520px) {
   .wc-pad { flex-direction: row; justify-content: space-between; padding: 10px; }
 }
+.offline-banner {
+  background: rgba(239, 68, 68, 0.22); border-bottom: 1px solid #ef4444;
+  padding: 8px 16px; text-align: center; font-weight: 800; font-size: 0.85rem;
+}
+.svg-topo { max-width: 640px; margin: 18px auto 0; opacity: 0.9; }
+.wc-card.super-ready { border-color: var(--gold); box-shadow: 0 0 24px rgba(250, 204, 21, 0.35); }
 @media print {
   header, footer, #bgParticles, #playable-arena, #videos, #contact, .back-to-top, .mobile-fab { display: none !important; }
   body { background: #fff !important; color: #000 !important; }
