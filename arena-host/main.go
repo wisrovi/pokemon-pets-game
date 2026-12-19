@@ -106,6 +106,16 @@ func (h *HubServer) handleMode(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "gameMode": applied})
 }
 
+func (h *HubServer) handleHouseClick(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	ok := h.eng.TriggerHouseClick()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": ok})
+}
+
 func (h *HubServer) handleBossClick(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -186,6 +196,8 @@ func (h *HubServer) handleWS(w http.ResponseWriter, r *http.Request) {
 			h.eng.LeavePlayer(pid)
 		case "BOSS_CLICK":
 			h.eng.TriggerBossClick()
+		case "HOUSE_CLICK":
+			h.eng.TriggerHouseClick()
 		case "PING":
 			_ = client.sendJSON(map[string]any{"type": "PONG"})
 		}
@@ -347,6 +359,7 @@ func newMux(h *HubServer) *http.ServeMux {
 	mux.HandleFunc("/stats", h.handleStats)
 	mux.HandleFunc("/mode", h.handleMode)
 	mux.HandleFunc("/boss/click", h.handleBossClick)
+	mux.HandleFunc("/house/click", h.handleHouseClick)
 	mux.HandleFunc("/ws", h.handleWS)
 	return mux
 }
