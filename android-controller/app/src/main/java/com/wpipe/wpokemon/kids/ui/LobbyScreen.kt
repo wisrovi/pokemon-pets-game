@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -211,6 +212,7 @@ fun LobbyScreen(
                     Text("🎲", fontSize = 24.sp)
                 }
 
+                var playBtnFocused by remember { mutableStateOf(false) }
                 Button(
                     onClick = {
                         if (discoveredHost != null) onEnterArena() else onStartMobileArena()
@@ -222,11 +224,17 @@ fun LobbyScreen(
                     modifier = Modifier
                         .weight(1.4f)
                         .height(64.dp)
+                        .onFocusChanged { playBtnFocused = it.isFocused }
+                        .border(
+                            width = if (playBtnFocused) 3.dp else 0.dp,
+                            color = if (playBtnFocused) Color(0xFFFACC15) else Color.Transparent,
+                            shape = RoundedCornerShape(20.dp)
+                        )
                 ) {
                     Text(
-                        text = if (discoveredHost != null) "⚔ ¡ENVIAR A LA ARENA!" else "📱 USAR ESTE MÓVIL COMO ARENA",
+                        text = if (discoveredHost != null) "⚔ ¡ENVIAR A LA ARENA!" else "📺 USAR COMO ARENA (TV / MÓVIL)",
                         color = Color.White,
-                        fontSize = if (discoveredHost != null) 20.sp else 16.sp,
+                        fontSize = if (discoveredHost != null) 20.sp else 15.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
