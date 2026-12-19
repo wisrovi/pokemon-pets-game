@@ -94,9 +94,14 @@ type OverlayGame struct {
 	focusGuarded bool
 	prevFocus    uintptr
 	wasClicking  bool
+	draggingHouse bool
+	dragStartX    int
+	dragStartY    int
+	houseMoved    bool
 	prevBossZ    float64
 	bossClickCh  chan struct{}
 	houseClickCh chan struct{}
+	houseMoveCh  chan [2]float64
 }
 
 func NewOverlayGame(w, h int) *OverlayGame {
@@ -110,6 +115,7 @@ func NewOverlayGame(w, h int) *OverlayGame {
 		rng:          rand.New(rand.NewSource(time.Now().UnixNano())),
 		bossClickCh:  make(chan struct{}, 4),
 		houseClickCh: make(chan struct{}, 4),
+		houseMoveCh:  make(chan [2]float64, 8),
 	}
 	return g
 }
@@ -211,6 +217,8 @@ func (g *OverlayGame) startWSClient(wsURL string) {
 						_ = conn.WriteJSON(types.ClientMessage{Type: "BOSS_CLICK"})
 					case <-g.houseClickCh:
 						_ = conn.WriteJSON(types.ClientMessage{Type: "HOUSE_CLICK"})
+					case pos := <-g.houseMoveCh:
+						_ = conn.WriteJSON(types.ClientMessage{Type: "HOUSE_MOVE", DX: pos[0], DY: pos[1]})
 					}
 				}
 			}()
@@ -293,16 +301,17 @@ func (g *OverlayGame) Update() error {
 	g.elapsed += dt
 	g.frameCount++
 
-	// Detect left-click on Boss or Minicasa (rising edge) even with click-through overlay
+	// Detect left-click / drag on Boss or Minicasa even with click-through overlay
 	cx, cy, clicking := getLeftClickPos()
+	g.mu.RLock()
+	boss := g.snap.Boss
+	house := g.snap.House
+	mode := g.snap.Mode
+	g.mu.RUnlock()
+	sx := float64(g.screenW) / types.ArenaWidth
+	sy := float64(g.screenH) / types.ArenaHeight
+
 	if clicking && !g.wasClicking {
-		g.mu.RLock()
-		boss := g.snap.Boss
-		house := g.snap.House
-		mode := g.snap.Mode
-		g.mu.RUnlock()
-		sx := float64(g.screenW) / types.ArenaWidth
-		sy := float64(g.screenH) / types.ArenaHeight
 		if mode == "boss" && boss != nil && boss.HP > 0 {
 			bx := boss.X * sx
 			by := (boss.Y - boss.Z) * sy
@@ -315,13 +324,30 @@ func (g *OverlayGame) Update() error {
 		} else if house != nil {
 			hx := house.X * sx
 			hy := house.Y * sy
-			if math.Hypot(float64(cx)-hx, float64(cy)-hy) <= 75.0 {
-				select {
-				case g.houseClickCh <- struct{}{}:
-				default:
-				}
+			if math.Hypot(float64(cx)-hx, float64(cy)-hy) <= 68.0 {
+				g.draggingHouse = true
+				g.dragStartX = cx
+				g.dragStartY = cy
+				g.houseMoved = false
 			}
 		}
+	} else if clicking && g.draggingHouse {
+		if math.Hypot(float64(cx-g.dragStartX), float64(cy-g.dragStartY)) > 10.0 {
+			g.houseMoved = true
+			select {
+			case g.houseMoveCh <- [2]float64{float64(cx) / sx, float64(cy) / sy}:
+			default:
+			}
+		}
+	} else if !clicking && g.wasClicking && g.draggingHouse {
+		if !g.houseMoved {
+			select {
+			case g.houseClickCh <- struct{}{}:
+			default:
+			}
+		}
+		g.draggingHouse = false
+		g.houseMoved = false
 	}
 	g.wasClicking = clicking
 
