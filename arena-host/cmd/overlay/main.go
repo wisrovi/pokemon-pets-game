@@ -1,0 +1,532 @@
+package main
+
+import (
+	"bytes"
+	"embed"
+	"fmt"
+	"image"
+	"image/color"
+	_ "image/png"
+	"math"
+	"math/rand"
+	"os"
+	"strings"
+	"sync"
+	"time"
+	"wpokemon-kids-arena/types"
+
+	"github.com/gorilla/websocket"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+	"golang.org/x/image/font/gofont/gobold"
+)
+
+//go:embed assets/sprites/pokemons/*.png
+var embeddedSprites embed.FS
+
+const (
+	dirDown  = 0
+	dirLeft  = 1
+	dirRight = 2
+	dirUp    = 3
+)
+
+var elemColors = map[string]color.RGBA{
+	"fire":     {255, 107, 53, 255},
+	"water":    {52, 152, 219, 255},
+	"grass":    {46, 204, 113, 255},
+	"electric": {250, 204, 21, 255},
+	"ice":      {116, 185, 255, 255},
+	"psychic":  {168, 85, 247, 255},
+	"dragon":   {108, 92, 231, 255},
+	"dark":     {148, 163, 184, 255},
+	"fighting": {239, 68, 68, 255},
+	"normal":   {203, 213, 225, 255},
+}
+
+func elementColor(el string) color.RGBA {
+	if c, ok := elemColors[strings.ToLower(strings.TrimSpace(el))]; ok {
+		return c
+	}
+	return elemColors["electric"]
+}
+
+type floatText struct {
+	text  string
+	col   color.RGBA
+	x, y  float64
+	age   float64
+	ttl   float64
+	scale float64
+}
+
+type confettiDot struct {
+	x, y   float64
+	vx, vy float64
+	col    color.RGBA
+}
+
+type OverlayGame struct {
+	mu           sync.RWMutex
+	snap         types.ArenaSnapshot
+	screenW      int
+	screenH      int
+	sprites      map[string][4][]*ebiten.Image
+	fontFace     *text.GoTextFace
+	bigFontFace  *text.GoTextFace
+	lastEventID  int64
+	popups       []floatText
+	confetti     []confettiDot
+	wallFlash    float64
+	elapsed      float64
+	focusGuarded bool
+	prevFocus    uintptr
+}
+
+func NewOverlayGame(w, h int) *OverlayGame {
+	src, _ := text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF))
+	g := &OverlayGame{
+		screenW:     w,
+		screenH:     h,
+		sprites:     make(map[string][4][]*ebiten.Image),
+		fontFace:    &text.GoTextFace{Source: src, Size: 14},
+		bigFontFace: &text.GoTextFace{Source: src, Size: 42},
+	}
+	return g
+}
+
+func (g *OverlayGame) loadSpriteFrames(specie string) [4][]*ebiten.Image {
+	key := strings.ToLower(strings.TrimSpace(specie))
+	key = strings.ReplaceAll(key, " ", "_")
+	if key == "" {
+		key = "pikachu"
+	}
+	if cached, ok := g.sprites[key]; ok {
+		return cached
+	}
+
+	var out [4][]*ebiten.Image
+	data, err := embeddedSprites.ReadFile("assets/sprites/pokemons/" + key + ".png")
+	if err != nil {
+		data, err = embeddedSprites.ReadFile("assets/sprites/pokemons/pikachu.png")
+		if err != nil {
+			g.sprites[key] = out
+			return out
+		}
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		g.sprites[key] = out
+		return out
+	}
+
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w < 4 || h < 4 {
+		g.sprites[key] = out
+		return out
+	}
+	fw := w / 4
+	fh := fw
+	// Handle 8-row PMDCollab Walk-Anim.png sheets (variable column count)
+	if h%8 == 0 && w*12 != h*4 {
+		fh = h / 8
+		if fh < 1 {
+			fh = 1
+		}
+		cols := w / fh
+		if cols < 1 {
+			cols = 1
+		}
+		fw = w / cols
+	}
+	if fw < 1 {
+		fw = 1
+	}
+	if fh < 1 {
+		fh = 1
+	}
+	cols := w / fw
+	if cols < 1 {
+		cols = 1
+	}
+
+	ebImg := ebiten.NewImageFromImage(img)
+	for r := 0; r < 4; r++ {
+		srcY := r * fh
+		if srcY+fh > h {
+			srcY = h - fh
+			if srcY < 0 {
+				srcY = 0
+			}
+		}
+		for c := 0; c < cols; c++ {
+			x0 := c * fw
+			if x0+fw > w {
+				break
+			}
+			rect := image.Rect(x0, srcY, x0+fw, srcY+fh)
+			sub := ebImg.SubImage(rect).(*ebiten.Image)
+			out[r] = append(out[r], sub)
+		}
+	}
+	g.sprites[key] = out
+	return out
+}
+
+func (g *OverlayGame) startWSClient(wsURL string) {
+	go func() {
+		for {
+			conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+			if err != nil {
+				time.Sleep(500 * time.Millisecond)
+				continue
+			}
+			for {
+				var s types.ArenaSnapshot
+				if err := conn.ReadJSON(&s); err != nil {
+					_ = conn.Close()
+					break
+				}
+				g.mu.Lock()
+				g.snap = s
+				for _, ev := range s.RecentEvents {
+					if ev.ID > g.lastEventID {
+						g.lastEventID = ev.ID
+						if ev.Kind == "wall_hit" {
+							g.wallFlash = 0.35
+						}
+						if ev.Kind == "match_end" {
+							g.spawnConfettiLocked()
+						}
+						if ev.Text != "" && ev.Kind != "spawn" {
+							sc := 1.0
+							if ev.Kind == "ultimate" || ev.Kind == "match_end" {
+								sc = 1.4
+							}
+							g.popups = append(g.popups, floatText{
+								text:  ev.Text,
+								col:   elementColor(ev.Element),
+								x:     ev.X,
+								y:     ev.Y,
+								ttl:   1.1,
+								scale: sc,
+							})
+						}
+					}
+				}
+				g.mu.Unlock()
+			}
+			time.Sleep(400 * time.Millisecond)
+		}
+	}()
+}
+
+func (g *OverlayGame) spawnConfettiLocked() {
+	cols := []color.RGBA{
+		{250, 204, 21, 255},
+		{239, 68, 68, 255},
+		{52, 152, 219, 255},
+		{46, 204, 113, 255},
+		{168, 85, 247, 255},
+	}
+	g.confetti = nil
+	for i := 0; i < 70; i++ {
+		g.confetti = append(g.confetti, confettiDot{
+			x:   rand.Float64() * types.ArenaWidth,
+			y:   rand.Float64() * types.ArenaHeight * 0.4,
+			vx:  (rand.Float64() - 0.5) * 180,
+			vy:  90 + rand.Float64()*180,
+			col: cols[i%len(cols)],
+		})
+	}
+}
+
+func (g *OverlayGame) Update() error {
+	if !g.focusGuarded {
+		g.focusGuarded = true
+		enforceNoFocus(g.prevFocus, "wPokemon Kids Arena")
+	}
+	dt := 1.0 / 60.0
+	g.elapsed += dt
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.wallFlash > 0 {
+		g.wallFlash -= dt
+	}
+
+	keptPop := g.popups[:0]
+	for i := range g.popups {
+		p := &g.popups[i]
+		p.age += dt
+		p.y -= 36 * dt
+		if p.age < p.ttl {
+			keptPop = append(keptPop, *p)
+		}
+	}
+	g.popups = keptPop
+
+	keptConf := g.confetti[:0]
+	for i := range g.confetti {
+		c := &g.confetti[i]
+		c.x += c.vx * dt
+		c.y += c.vy * dt
+		if c.y < types.ArenaHeight {
+			keptConf = append(keptConf, *c)
+		}
+	}
+	g.confetti = keptConf
+
+	return nil
+}
+
+func (g *OverlayGame) toScreen(ax, ay, sx, sy, shakeX, shakeY float64) (float32, float32) {
+	return float32(ax*sx + shakeX), float32(ay*sy + shakeY)
+}
+
+func (g *OverlayGame) Draw(screen *ebiten.Image) {
+	screen.Clear()
+
+	g.mu.RLock()
+	snap := g.snap
+	popups := append([]floatText(nil), g.popups...)
+	confetti := append([]confettiDot(nil), g.confetti...)
+	wallFlash := g.wallFlash
+	g.mu.RUnlock()
+
+	sx := float64(g.screenW) / types.ArenaWidth
+	sy := float64(g.screenH) / types.ArenaHeight
+
+	shakeX, shakeY := 0.0, 0.0
+	if snap.ScreenShake > 0.01 {
+		shakeX = (rand.Float64() - 0.5) * 18 * snap.ScreenShake * 3
+		shakeY = (rand.Float64() - 0.5) * 18 * snap.ScreenShake * 3
+	}
+
+	// 1. Virtual Arena Walls (glowing border)
+	m := float32(types.WallMargin * sx)
+	my := float32(types.WallMargin * sy)
+	wallCol := color.RGBA{56, 189, 248, 120}
+	wallWidth := float32(2.5)
+	if wallFlash > 0 {
+		wallCol = color.RGBA{239, 68, 68, 220}
+		wallWidth = 5.0
+	}
+	vector.StrokeRect(screen, m+float32(shakeX), my+float32(shakeY), float32(g.screenW)-2*m, float32(g.screenH)-2*my, wallWidth, wallCol, true)
+
+	// 2. Center Gravity Magnet indicator
+	cx, cy := g.toScreen(types.ArenaWidth/2, types.ArenaHeight/2, sx, sy, shakeX, shakeY)
+	if snap.MagnetActive {
+		pulse := float32(22 + 12*math.Sin(g.elapsed*8))
+		vector.StrokeCircle(screen, cx, cy, pulse, 2.5, color.RGBA{168, 85, 247, 190}, true)
+		vector.StrokeCircle(screen, cx, cy, pulse*1.7, 1.5, color.RGBA{192, 132, 252, 120}, true)
+	}
+
+	// 3. Pickups
+	for _, pk := range snap.Pickups {
+		px, py := g.toScreen(pk.X, pk.Y, sx, sy, shakeX, shakeY)
+		bob := float32(math.Sin(g.elapsed*5+pk.X) * 5)
+		var col color.RGBA
+		var label string
+		switch pk.Kind {
+		case "berry":
+			col = color.RGBA{46, 204, 113, 240}
+			label = "+HP"
+		case "rage_orb":
+			col = color.RGBA{250, 204, 21, 240}
+			label = "+FURY"
+		default:
+			col = color.RGBA{56, 189, 248, 240}
+			label = "SHIELD"
+		}
+		vector.DrawFilledCircle(screen, px, py+bob, 16, col, true)
+		vector.StrokeCircle(screen, px, py+bob, 19, 2, color.RGBA{255, 255, 255, 220}, true)
+		g.drawCenteredText(screen, label, px, py+bob-28, color.RGBA{255, 255, 255, 240})
+	}
+
+	// 4. Projectiles & Ultimates
+	for _, pr := range snap.Projectiles {
+		px, py := g.toScreen(pr.X, pr.Y, sx, sy, shakeX, shakeY)
+		col := elementColor(pr.Element)
+		r := float32(pr.Radius * sx)
+		if pr.IsUltimate {
+			vector.DrawFilledCircle(screen, px, py, r*1.35, color.RGBA{col.R, col.G, col.B, 110}, true)
+			vector.DrawFilledCircle(screen, px, py, r, col, true)
+			vector.DrawFilledCircle(screen, px, py, r*0.45, color.RGBA{255, 255, 255, 240}, true)
+		} else {
+			vector.DrawFilledCircle(screen, px, py, r, col, true)
+			vector.StrokeCircle(screen, px, py, r+2, 1.5, color.RGBA{255, 255, 255, 200}, true)
+		}
+	}
+
+	// 5. Players (Large Kid-Friendly Sprites!)
+	spriteScale := 3.6
+	if len(snap.Players) > 6 {
+		spriteScale = 2.8
+	}
+	for _, pl := range snap.Players {
+		if pl.State == "ko" || pl.State == "respawning" {
+			continue
+		}
+		px, py := g.toScreen(pl.X, pl.Y, sx, sy, shakeX, shakeY)
+
+		// Magnet tether line
+		if pl.MagnetPulled {
+			vector.StrokeLine(screen, cx, cy, px, py, 2.0, color.RGBA{192, 132, 252, 170}, true)
+		}
+
+		// Ultimate ready golden aura
+		if pl.UltReady {
+			auraR := float32(46 + 6*math.Sin(g.elapsed*10))
+			vector.StrokeCircle(screen, px, py, auraR, 3.5, color.RGBA{250, 204, 21, 220}, true)
+		}
+
+		// Pick direction & frame
+		dir := dirDown
+		if math.Abs(pl.FacingX) >= math.Abs(pl.FacingY) {
+			if pl.FacingX < 0 {
+				dir = dirLeft
+			} else {
+				dir = dirRight
+			}
+		} else {
+			if pl.FacingY < 0 {
+				dir = dirUp
+			} else {
+				dir = dirDown
+			}
+		}
+
+		frames := g.loadSpriteFrames(pl.Specie)[dir]
+		if len(frames) > 0 {
+			frameIdx := 0
+			if math.Hypot(pl.VX, pl.VY) > 15 {
+				frameIdx = int(g.elapsed*10) % len(frames)
+			}
+			frm := frames[frameIdx]
+			fw, fh := frm.Bounds().Dx(), frm.Bounds().Dy()
+			op := &ebiten.DrawImageOptions{}
+			op.GeoM.Scale(spriteScale, spriteScale)
+			op.GeoM.Translate(float64(px)-float64(fw)*spriteScale/2, float64(py)-float64(fh)*spriteScale/2)
+			if pl.HitFlash {
+				op.ColorScale.Scale(2.5, 2.5, 2.5, 1)
+			} else if pl.Slowed {
+				op.ColorScale.Scale(0.6, 0.9, 1.4, 1)
+			}
+			screen.DrawImage(frm, op)
+		} else {
+			vector.DrawFilledCircle(screen, px, py, 32, elementColor(pl.Element), true)
+		}
+
+		if pl.Shielded {
+			drawProtectShield(screen, px, py, 0.75)
+		}
+
+		// Kid-friendly HUD above sprite: Name + Hearts + HP + Rage
+		hudW := float32(104)
+		hudX := px - hudW/2
+		hudY := py - 74
+		drawRoundedPill(screen, hudX, hudY, hudW, 20, color.RGBA{15, 23, 42, 210}, elementColor(pl.Element), 0, 0, false)
+		heartsStr := strings.Repeat("♥", max(0, pl.Hearts))
+		g.drawCenteredText(screen, fmt.Sprintf("%s %s", pl.Name, heartsStr), px, hudY+3, color.RGBA{255, 255, 255, 255})
+
+		// HP bar
+		hpFrac := float32(pl.HP) / float32(max(1, pl.MaxHP))
+		vector.DrawFilledRect(screen, hudX+4, hudY+22, hudW-8, 6, color.RGBA{15, 23, 42, 210}, true)
+		hpCol := color.RGBA{46, 204, 113, 255}
+		if hpFrac < 0.35 {
+			hpCol = color.RGBA{239, 68, 68, 255}
+		}
+		vector.DrawFilledRect(screen, hudX+4, hudY+22, (hudW-8)*hpFrac, 6, hpCol, true)
+
+		// Rage / Fury bar
+		rageFrac := float32(pl.Rage) / 100.0
+		vector.DrawFilledRect(screen, hudX+4, hudY+30, hudW-8, 4, color.RGBA{15, 23, 42, 210}, true)
+		vector.DrawFilledRect(screen, hudX+4, hudY+30, (hudW-8)*rageFrac, 4, color.RGBA{250, 204, 21, 255}, true)
+	}
+
+	// 6. Floating Popups & Confetti
+	for _, p := range popups {
+		px, py := g.toScreen(p.x, p.y, sx, sy, shakeX, shakeY)
+		alpha := uint8(255 * (1.0 - p.age/p.ttl))
+		col := color.RGBA{p.col.R, p.col.G, p.col.B, alpha}
+		g.drawCenteredText(screen, p.text, px, py, col)
+	}
+	for _, c := range confetti {
+		px, py := g.toScreen(c.x, c.y, sx, sy, 0, 0)
+		vector.DrawFilledRect(screen, px, py, 7, 7, c.col, true)
+	}
+
+	// 7. Top Center Match Banner
+	banner := ""
+	switch snap.Phase {
+	case "warm_up":
+		banner = fmt.Sprintf("KIDS ARENA • %d READY (Waiting for 2+)", len(snap.Players))
+	case "countdown":
+		banner = fmt.Sprintf("GET READY! %d", snap.CountdownSec)
+	case "fighting":
+		banner = fmt.Sprintf("BATTLE! %ds", snap.TimeLeftSec)
+	case "ended":
+		if snap.WinnerName != "" {
+			banner = fmt.Sprintf("🏆 %s WINS! 🏆", strings.ToUpper(snap.WinnerName))
+		} else {
+			banner = "DRAW!"
+		}
+	}
+	if banner != "" {
+		bw := float32(340)
+		bx := float32(g.screenW)/2 - bw/2
+		drawRoundedPill(screen, bx, 12, bw, 30, color.RGBA{15, 23, 42, 220}, color.RGBA{250, 204, 21, 240}, 0, 0, false)
+		g.drawCenteredText(screen, banner, float32(g.screenW)/2, 19, color.RGBA{255, 255, 255, 255})
+	}
+}
+
+func (g *OverlayGame) drawCenteredText(dst *ebiten.Image, msg string, cx, y float32, col color.RGBA) {
+	if g.fontFace == nil || msg == "" {
+		return
+	}
+	w, _ := text.Measure(msg, g.fontFace, 0)
+	op := &text.DrawOptions{}
+	op.GeoM.Translate(float64(cx)-w/2, float64(y))
+	op.ColorScale.ScaleWithColor(col)
+	text.Draw(dst, msg, g.fontFace, op)
+}
+
+func (g *OverlayGame) Layout(outsideWidth, outsideHeight int) (int, int) {
+	return g.screenW, g.screenH
+}
+
+func main() {
+	wsURL := os.Getenv("WPOKEMON_HOST_WS")
+	if wsURL == "" {
+		wsURL = fmt.Sprintf("ws://127.0.0.1:%d/ws?role=overlay", types.WebSocketPort)
+	}
+
+	sw, sh := ebiten.Monitor().Size()
+	if sw < 800 || sh < 600 {
+		sw, sh = 1280, 720
+	}
+
+	ebiten.SetWindowSize(sw, sh)
+	ebiten.SetWindowPosition(0, 0)
+	ebiten.SetWindowTitle("wPokemon Kids Arena")
+	ebiten.SetWindowDecorated(false)
+	ebiten.SetWindowFloating(true)
+	ebiten.SetWindowMousePassthrough(true)
+
+	prevFocus := capturePrevFocus()
+	game := NewOverlayGame(sw, sh)
+	game.prevFocus = prevFocus
+	game.startWSClient(wsURL)
+
+	op := &ebiten.RunGameOptions{
+		ScreenTransparent: true,
+		SkipTaskbar:       true,
+	}
+	if err := ebiten.RunGameWithOptions(game, op); err != nil {
+		os.Exit(1)
+	}
+}
