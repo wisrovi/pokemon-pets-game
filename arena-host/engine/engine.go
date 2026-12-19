@@ -203,12 +203,12 @@ func (e *ArenaEngine) GetMode() string {
 }
 
 func (e *ArenaEngine) spawnBossLocked() {
-	hp := 500 + len(e.players)*150
+	hp := 240 + len(e.players)*40
 	bx := types.ArenaWidth / 2
 	by := types.ArenaHeight / 2
 	e.boss = &bossFighter{
 		id:        "boss_1",
-		name:      "MEGA BOSS",
+		name:      "GUARDIAN",
 		specie:    "zoroark_hisui",
 		element:   "dragon",
 		x:         bx,
@@ -216,13 +216,34 @@ func (e *ArenaEngine) spawnBossLocked() {
 		facingX:   1,
 		hp:        hp,
 		maxHP:     hp,
-		aiTimer:   2.0,
+		aiTimer:   1.6,
 		aiState:   "fight",
 		petActive: len(e.players) == 0,
 		petSpecie: "shinx",
 		petX:      bx - 42,
 		petY:      by + 16,
 	}
+}
+
+// MoveHouse relocates the Boss Minicasa anywhere on screen so it never blocks the user.
+func (e *ArenaEngine) MoveHouse(x, y float64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if math.IsNaN(x) || math.IsNaN(y) {
+		return
+	}
+	if x < 55 {
+		x = 55
+	} else if x > types.ArenaWidth-55 {
+		x = types.ArenaWidth - 55
+	}
+	if y < 55 {
+		y = 55
+	} else if y > types.ArenaHeight-55 {
+		y = types.ArenaHeight - 55
+	}
+	e.house.x = x
+	e.house.y = y
 }
 
 // TriggerHouseClick wakes the Boss from its Minicasa when clicked.
@@ -241,20 +262,13 @@ func (e *ArenaEngine) TriggerHouseClick() bool {
 		e.boss.petX = e.boss.x + 36
 		e.boss.petY = e.boss.y + 18
 		e.boss.vz = 320
-		if len(e.players) == 0 {
-			e.boss.aiState = "patrol"
-			e.boss.petActive = true
-			e.boss.patrolTimer = 8.0
-			e.boss.patrolX = types.ArenaWidth * 0.35
-			e.boss.patrolY = types.ArenaHeight * 0.45
-			e.boss.actionText = "🐾 WALKING DOGGY!"
-			e.boss.actionTimer = 2.2
-		} else {
-			e.boss.aiState = "fight"
-			e.boss.petActive = false
-			e.boss.actionText = "HUNTING!"
-			e.boss.actionTimer = 2.0
-		}
+		e.boss.aiState = "patrol"
+		e.boss.petActive = true
+		e.boss.patrolTimer = 10.0
+		e.boss.patrolX = types.ArenaWidth * 0.35
+		e.boss.patrolY = types.ArenaHeight * 0.45
+		e.boss.actionText = "🐾 WALKING DOGGY!"
+		e.boss.actionTimer = 2.2
 		e.emit("spawn", e.boss.actionText, e.boss.element, e.boss.x, e.boss.y-40, 0)
 		return true
 	}
@@ -288,12 +302,35 @@ func (e *ArenaEngine) executeRandomBossActionLocked(prefix string) {
 	if b == nil {
 		return
 	}
-	dmgMult := 1.0
-	projElem := b.element
-	if b.flowerTimer > 0 {
-		dmgMult = 1.6
-		projElem = "fire"
+	// Before eating the Fire Flower, Boss fights like a normal character (single aimed shot)
+	if b.flowerTimer <= 0 {
+		dirX, dirY := b.facingX, b.facingY
+		if math.Hypot(dirX, dirY) < 0.01 {
+			dirX, dirY = 1, 0
+		}
+		e.nextProjID++
+		e.projectiles = append(e.projectiles, &projectile{
+			id:        fmt.Sprintf("bp%d", e.nextProjID),
+			ownerID:   b.id,
+			element:   b.element,
+			x:         b.x + dirX*(playerRadius+8),
+			y:         b.y + dirY*(playerRadius+8),
+			vx:        dirX * 440,
+			vy:        dirY * 440,
+			radius:    14,
+			damage:    12,
+			knockback: 150,
+			life:      1.3,
+		})
+		if prefix != "" {
+			b.actionText = prefix + "HOP!"
+			b.actionTimer = 1.2
+		}
+		return
 	}
+
+	dmgMult := 1.6
+	projElem := "fire"
 	action := e.rng.Intn(4)
 	switch action {
 	case 0:
@@ -989,8 +1026,8 @@ func (e *ArenaEngine) stepBossLocked(dt float64) {
 		}
 	}
 
-	// If no players are present, Boss strolls around the screen and then returns home to sleep
-	if len(e.players) == 0 {
+	// Peaceful stroll alongside players (or solo) until hit or patrol finishes
+	if b.aiState == "patrol" {
 		if b.patrolTimer > 0 {
 			b.patrolTimer -= dt
 			dx := b.patrolX - b.x
