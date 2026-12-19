@@ -301,3 +301,27 @@ func TestMoveMoundAndColorLoot(t *testing.T) {
 		t.Fatalf("expected red mound to evolve pikachu -> raichu, got %s", sp)
 	}
 }
+
+func TestBossReturnsHomeAfterBattleEnds(t *testing.T) {
+	eng := NewArenaEngine("BossReturnHost")
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	eng.JoinPlayer("p2", "Mia", "charizard", "fire")
+	eng.SetMode("boss")
+	for i := 0; i < 40; i++ {
+		eng.Step(0.1)
+	}
+	eng.mu.Lock()
+	eng.boss.hp = 0
+	eng.mu.Unlock()
+	eng.Step(0.05) // enters ended phase
+	if eng.Snapshot().Phase != "ended" {
+		t.Fatalf("expected ended phase, got %s", eng.Snapshot().Phase)
+	}
+	for i := 0; i < 55; i++ {
+		eng.Step(0.1)
+	}
+	snap := eng.Snapshot()
+	if snap.Mode != "pvp" || !snap.House.Sleeping || snap.Boss != nil {
+		t.Fatalf("expected Boss to return home and sleep after battle ends, got mode=%s sleeping=%v boss=%v", snap.Mode, snap.House.Sleeping, snap.Boss)
+	}
+}
