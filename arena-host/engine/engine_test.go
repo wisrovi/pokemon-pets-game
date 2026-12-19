@@ -252,8 +252,8 @@ func TestPlayerDigsAtBossHouseForHealOrEvolution(t *testing.T) {
 		eng.Step(0.1)
 	}
 	eng.mu.Lock()
-	eng.players["p1"].x = eng.house.x - 40
-	eng.players["p1"].y = eng.house.y
+	eng.players["p1"].x = eng.house.x + eng.mounds[0].offsetX
+	eng.players["p1"].y = eng.house.y + eng.mounds[0].offsetY
 	eng.players["p1"].hp = 50
 	eng.mu.Unlock()
 
