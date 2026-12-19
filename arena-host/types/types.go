@@ -19,6 +19,8 @@ type ClientMessage struct {
 	Element    string  `json:"element,omitempty"`
 	DX         float64 `json:"dx,omitempty"`
 	DY         float64 `json:"dy,omitempty"`
+	Mode       string  `json:"mode,omitempty"`
+	TS         int64   `json:"ts,omitempty"`
 }
 
 // PlayerView is the public state of one fighter in the arena.
@@ -49,6 +51,8 @@ type PlayerView struct {
 	DamageDealt   int     `json:"damageDealt"`
 	ColorIndex    int     `json:"colorIndex"`
 	NearMoundKind string  `json:"nearMoundKind,omitempty"`
+	RespawnSec    float64 `json:"respawnSec,omitempty"`
+	Combo         int     `json:"combo,omitempty"`
 }
 
 type ProjectileView struct {
@@ -102,6 +106,7 @@ type BossView struct {
 	PetY        float64 `json:"petY,omitempty"`
 	HitFlash    bool    `json:"hitFlash"`
 	ActionText  string  `json:"actionText,omitempty"`
+	Enraged     bool    `json:"enraged,omitempty"`
 }
 
 type MoundView struct {
@@ -131,6 +136,9 @@ type ArenaSnapshot struct {
 	WinnerID      string           `json:"winnerId,omitempty"`
 	WinnerName    string           `json:"winnerName,omitempty"`
 	WinnerSpecie  string           `json:"winnerSpecie,omitempty"`
+	WinnerKills   int              `json:"winnerKills,omitempty"`
+	WinnerDmg     int              `json:"winnerDmg,omitempty"`
+	LanIP         string           `json:"lanIp,omitempty"`
 	ScreenShake   float64          `json:"screenShake"`
 	MagnetActive  bool             `json:"magnetActive"`
 	House         *HouseView       `json:"house,omitempty"`
