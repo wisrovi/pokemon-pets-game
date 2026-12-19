@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                 var hostingMobileArena by remember { mutableStateOf(false) }
                 var mobileSnapshot by remember {
                     mutableStateOf(
-                        MobileSnapshot("pvp", "warm_up", 0, 0, "", "", "", emptyList(), emptyList(), 1160.0, 620.0, MobileBoss(false, 640.0, 260.0, 350, 350, false))
+                        MobileSnapshot("pvp", "warm_up", 0, 0, "", "", "", emptyList(), emptyList(), 1160.0, 620.0, MobileBoss(false, "charmander", 640.0, 260.0, 350, 350, false))
                     )
                 }
                 var discoveredHost by remember { mutableStateOf<DiscoveredHost?>(null) }
