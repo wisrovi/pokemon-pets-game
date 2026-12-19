@@ -21,7 +21,8 @@ data class PlayerStateView(
     val rage: Int,
     val state: String,
     val ultReady: Boolean,
-    val kills: Int
+    val kills: Int,
+    val nearMoundKind: String = ""
 )
 
 data class ArenaStateView(
@@ -95,7 +96,8 @@ object HeroCatalog {
                             rage = p.optInt("rage", 0),
                             state = p.optString("state", "idle"),
                             ultReady = p.optBoolean("ultReady", false),
-                            kills = p.optInt("kills", 0)
+                            kills = p.optInt("kills", 0),
+                            nearMoundKind = p.optString("nearMoundKind", "")
                         )
                     )
                 }
