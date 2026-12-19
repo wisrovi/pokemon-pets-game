@@ -12,6 +12,7 @@ import com.wpipe.wpokemon.kids.domain.ArenaStateView
 import com.wpipe.wpokemon.kids.domain.HeroCatalog
 import com.wpipe.wpokemon.kids.ui.ControllerScreen
 import com.wpipe.wpokemon.kids.ui.LobbyScreen
+import com.wpipe.wpokemon.kids.ui.SplashScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
                 var unlockedSpecies by remember { mutableStateOf(store.unlockedSpecies()) }
                 var wins by remember { mutableIntStateOf(store.wins) }
 
+                var showSplash by remember { mutableStateOf(!autoJoin) }
                 var discoveredHost by remember { mutableStateOf<DiscoveredHost?>(null) }
                 var searchingHost by remember { mutableStateOf(true) }
                 var inArena by remember { mutableStateOf(false) }
@@ -99,7 +101,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                if (!inArena) {
+                if (showSplash) {
+                    SplashScreen(onFinished = { showSplash = false })
+                } else if (!inArena) {
                     LobbyScreen(
                         playerName = playerName,
                         onNameChange = {
