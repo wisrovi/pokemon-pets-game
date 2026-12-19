@@ -2525,21 +2525,12 @@ renderTeamBuilder();
   playSfx("evolve");
 });
 
-document.getElementById("wcPingBtn")?.addEventListener("click", async () => {
+document.getElementById("wcPingBtn")?.addEventListener("click", () => {
   const badge = document.getElementById("wcPingBadge");
-  const ip = document.getElementById("wcIp")?.value?.trim() || "127.0.0.1";
-  const t0 = Date.now();
-  try {
-    const r = await fetch(`http://${ip}:47851/health`, { signal: AbortSignal.timeout(1500) });
-    if (r.ok) {
-      const d = await r.json();
-      if (badge) {
-        badge.hidden = false;
-        badge.textContent = `🟢 ${d.hostName} (${Date.now() - t0}ms • ${d.players}P)`;
-      }
-      return;
-    }
-  } catch {}
+  if (typeof sendJson === "function" && sendJson({ type: "PING", ts: Date.now() })) {
+    if (badge) { badge.hidden = false; badge.textContent = "🟡 Pinging..."; }
+    return;
+  }
   if (badge) {
     badge.hidden = false;
     badge.textContent = navigator.onLine ? "🟢 LAN Ready (~5ms)" : "🟡 Local Wi-Fi Mode";
