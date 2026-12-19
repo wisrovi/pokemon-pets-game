@@ -194,7 +194,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
   });
 });
 
-// 4. Playable HTML5 Mini-Arena v2 (Hero Picker + Bot AI + Web Audio SFX)
+// 4. Playable HTML5 Mini-Arena v3 (Allies, 2P Keyboard, Boss Click/Wake, Draggable Minicasa, Web Audio SFX)
 (function initMiniArena() {
   const canvas = document.getElementById("miniArenaCanvas");
   if (!canvas) return;
@@ -203,41 +203,74 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
   const superBtn = document.getElementById("miniSuperBtn");
   const soundBtn = document.getElementById("miniSoundBtn");
   const modeBtn = document.getElementById("miniModeBtn");
+  const p2Btn = document.getElementById("mini2PBtn");
+  const addAllyBtn = document.getElementById("miniAddAllyBtn");
+  const wakeBossBtn = document.getElementById("miniBossBtn");
 
   const spriteImgs = {};
-  ["pikachu", "raichu", "charmander", "charmeleon", "charizard", "squirtle", "blastoise", "bulbasaur", "venusaur", "eevee", "sylveon", "riolu", "lucario"].forEach((n) => {
+  ["pikachu", "raichu", "charmander", "charmeleon", "charizard", "squirtle", "blastoise", "bulbasaur", "venusaur", "eevee", "sylveon", "riolu", "lucario", "gastly", "gengar"].forEach((n) => {
     const im = new Image();
     im.src = `assets/sprites/${n}.png`;
     spriteImgs[n] = im;
   });
 
   const house = { x: 760, y: 340, sleeping: true };
-  const mounds = [
-    { x: 650, y: 325, col: "#a16207", lbl: "FURY", kind: "brown" },
-    { x: 695, y: 265, col: "#22c55e", lbl: "HEAL", kind: "green" },
-    { x: 615, y: 380, col: "#ef4444", lbl: "EVOL", kind: "red" },
-    { x: 710, y: 395, col: "#a855f7", lbl: "BOSS", kind: "boss_evo" }
+  const moundOffsets = [
+    { ox: -110, oy: -15, col: "#a16207", lbl: "FURY", kind: "brown" },
+    { ox: -65, oy: -75, col: "#22c55e", lbl: "HEAL", kind: "green" },
+    { ox: -145, oy: 40, col: "#ef4444", lbl: "EVOL", kind: "red" },
+    { ox: -50, oy: 55, col: "#a855f7", lbl: "BOSS", kind: "boss_evo" }
   ];
+  function getMounds() {
+    return moundOffsets.map((m) => ({ ...m, x: house.x + m.ox, y: house.y + m.oy }));
+  }
 
   let selectedStarterHero = "pikachu";
+  let twoPlayer = false;
   let player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: "pikachu" };
+  let player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: "charmander" };
+  let allies = [];
   let bot = { x: 340, y: 120, hp: 100, specie: "squirtle", cd: 0, t: 0 };
-  let boss = { active: false, x: 710, y: 300, hp: 400, maxHp: 400, scale: 1, specie: "charmeleon" };
+  let boss = { active: false, x: 710, y: 300, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", base: "charmander", jumpY: 0 };
   let projs = [];
   const keys = {};
+  let arenaActive = false;
+  let draggingHouse = false;
+  let dragMoved = false;
 
   function setStatus(en, es) {
     if (statusEl) statusEl.textContent = currentLang === "en" ? en : es;
   }
 
+  function wakeBossNow() {
+    if (boss.active) return;
+    house.sleeping = false;
+    const used = new Set([player.specie, ...(twoPlayer ? [player2.specie] : []), ...allies.map((a) => a.specie)]);
+    const pool = [
+      { base: "charmander", mid: "charmeleon", evo: "charizard" },
+      { base: "gastly", mid: "gastly", evo: "gengar" },
+      { base: "riolu", mid: "riolu", evo: "lucario" },
+      { base: "squirtle", mid: "squirtle", evo: "blastoise" }
+    ].filter((c) => !used.has(c.base) && !used.has(c.evo));
+    const pick = pool[Math.floor(Math.random() * Math.max(1, pool.length))] || { base: "gastly", mid: "gastly", evo: "gengar" };
+    const hp = 450 + allies.length * 180 + (twoPlayer ? 180 : 0);
+    boss = { active: true, x: house.x - 70, y: house.y - 30, hp, maxHp: hp, scale: 1, specie: pick.mid, evo: pick.evo, jumpY: 0 };
+    playSfx("evolve");
+    setStatus(`👹 ${pick.mid.toUpperCase()} Boss woke up!`, `👹 ¡Despertó el Boss ${pick.mid.toUpperCase()}!`);
+  }
+
   function resetArena() {
+    house.x = 760;
+    house.y = 340;
     house.sleeping = true;
     player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero };
+    player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero === "charmander" ? "squirtle" : "charmander" };
+    allies = [];
     bot = { x: 340, y: 120, hp: 100, specie: selectedStarterHero === "squirtle" ? "charmander" : "squirtle", cd: 0, t: 0 };
-    boss = { active: false, x: 710, y: 300, hp: 400, maxHp: 400, scale: 1, specie: "charmeleon" };
+    boss = { active: false, x: 710, y: 300, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", evo: "charizard", jumpY: 0 };
     projs = [];
     if (superBtn) superBtn.disabled = true;
-    setStatus("Tip: Walk to the Red Mound & press Dig, or shoot the Minicasa!", "Tip: ¡Ve al Montículo Rojo y pulsa Excavar, o dispara a la Minicasa!");
+    setStatus("Tip: Add allies, wake the Boss, or use Arrow keys!", "Tip: ¡Añade aliados, invoca al Boss o usa las Flechas!");
   }
 
   document.querySelectorAll("#miniHeroPicker .tab-btn").forEach((b) => {
@@ -245,8 +278,35 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       document.querySelectorAll("#miniHeroPicker .tab-btn").forEach((x) => x.classList.remove("active"));
       b.classList.add("active");
       selectedStarterHero = b.getAttribute("data-hero") || "pikachu";
-      resetArena();
+      player.specie = selectedStarterHero;
     });
+  });
+
+  addAllyBtn?.addEventListener("click", () => {
+    if (allies.length >= 5) {
+      setStatus("Max 5 allies active!", "¡Máximo 5 aliados activos!");
+      return;
+    }
+    allies.push({
+      x: 140 + Math.random() * 140,
+      y: 90 + Math.random() * 250,
+      specie: selectedStarterHero,
+      t: Math.random() * 6,
+      cd: 20
+    });
+    playSfx("dig");
+    setStatus(`➕ Added ${selectedStarterHero.toUpperCase()} ally (${allies.length}/5)!`, `➕ ¡Aliado ${selectedStarterHero.toUpperCase()} añadido (${allies.length}/5)!`);
+  });
+
+  wakeBossBtn?.addEventListener("click", () => {
+    arenaActive = true;
+    wakeBossNow();
+  });
+
+  p2Btn?.addEventListener("click", () => {
+    twoPlayer = !twoPlayer;
+    p2Btn.textContent = twoPlayer ? "👥 2P: ON (Arrows)" : "👥 2P: OFF";
+    setStatus(twoPlayer ? "P1: WASD+Space | P2: Arrows+Enter" : "P1: WASD or Arrows + Space", twoPlayer ? "J1: WASD+Espacio | J2: Flechas+Enter" : "J1: WASD o Flechas + Espacio");
   });
 
   soundBtn?.addEventListener("click", () => {
@@ -260,58 +320,106 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     modeBtn.textContent = botEnabled ? "🤖 Bot: ON" : "🤖 Bot: OFF";
   });
 
-  function doAction(isSuper = false) {
-    if (isSuper && player.rage < 100) return;
+  function doActionFor(actor, isSuper = false, isMainP1 = true) {
+    if (isSuper && actor.rage < 100) return;
     if (!isSuper) {
-      for (const m of mounds) {
-        if (m.kind !== "boss_evo" && Math.hypot(player.x - m.x, player.y - m.y) < 40) {
+      for (const m of getMounds()) {
+        if (m.kind !== "boss_evo" && Math.hypot(actor.x - m.x, actor.y - m.y) < 40) {
           if (m.kind === "red") {
-            const chain = STARTER_CHAINS[selectedStarterHero] || ["pikachu", "raichu"];
-            player.specie = chain[chain.length - 1];
+            const chain = STARTER_CHAINS[actor.specie] || STARTER_CHAINS[selectedStarterHero] || ["pikachu", "raichu"];
+            actor.specie = chain[chain.length - 1];
             playSfx("evolve");
-            setStatus(`💎 EVOLVED into ${player.specie.toUpperCase()}!`, `💎 ¡EVOLUCIONÓ a ${player.specie.toUpperCase()}!`);
+            setStatus(`💎 EVOLVED into ${actor.specie.toUpperCase()}!`, `💎 ¡EVOLUCIONÓ a ${actor.specie.toUpperCase()}!`);
           } else if (m.kind === "green") {
-            player.hp = Math.min(100, player.hp + 40);
+            actor.hp = Math.min(100, actor.hp + 40);
             playSfx("dig");
             setStatus("💊 +40 HP Healed!", "💊 ¡+40 HP Curados!");
           } else {
-            player.rage = Math.min(100, player.rage + 55);
+            actor.rage = Math.min(100, actor.rage + 55);
             playSfx("dig");
             setStatus("⚡ +55% Fury Charged!", "⚡ ¡+55% de Furia!");
           }
-          if (superBtn) superBtn.disabled = player.rage < 100;
+          if (isMainP1 && superBtn) superBtn.disabled = actor.rage < 100;
           return;
         }
       }
     } else {
-      player.rage = 0;
-      if (superBtn) superBtn.disabled = true;
+      actor.rage = 0;
+      if (isMainP1 && superBtn) superBtn.disabled = true;
     }
     playSfx(isSuper ? "super" : "shoot");
     projs.push({
-      owner: "p",
-      x: player.x + player.fx * 24,
-      y: player.y + player.fy * 24,
-      vx: player.fx * (isSuper ? 9 : 7),
-      vy: player.fy * (isSuper ? 9 : 7),
+      owner: isMainP1 ? "p" : "p2",
+      x: actor.x + actor.fx * 24,
+      y: actor.y + actor.fy * 24,
+      vx: actor.fx * (isSuper ? 9 : 7),
+      vy: actor.fy * (isSuper ? 9 : 7),
       r: isSuper ? 16 : 8,
       dmg: isSuper ? 85 : 30,
-      col: isSuper ? "#facc15" : "#38bdf8"
+      col: isSuper ? "#facc15" : isMainP1 ? "#38bdf8" : "#22c55e"
     });
   }
 
+  // Canvas mouse interactions: focus, drag Minicasa, click Minicasa/Boss
+  function canvasCoords(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) / r.width) * canvas.width,
+      y: ((e.clientY - r.top) / r.height) * canvas.height
+    };
+  }
+  canvas.addEventListener("mousedown", (e) => {
+    arenaActive = true;
+    canvas.focus();
+    const pos = canvasCoords(e);
+    if (Math.hypot(pos.x - house.x, pos.y - house.y) < 46) {
+      draggingHouse = true;
+      dragMoved = false;
+    } else if (boss.active && Math.hypot(pos.x - boss.x, pos.y - boss.y) < 48 * boss.scale) {
+      boss.jumpY = 38;
+      playSfx("super");
+    }
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!draggingHouse) return;
+    const pos = canvasCoords(e);
+    house.x = Math.max(170, Math.min(820, pos.x));
+    house.y = Math.max(95, Math.min(365, pos.y));
+    dragMoved = true;
+  });
+  window.addEventListener("mouseup", () => {
+    if (draggingHouse && !dragMoved && house.sleeping) {
+      wakeBossNow();
+    }
+    draggingHouse = false;
+  });
+
   window.addEventListener("keydown", (e) => {
-    keys[e.key.toLowerCase()] = true;
-    if (e.code === "Space" && document.activeElement === document.body) {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    const isArrow = ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k);
+    if ((arenaActive || document.activeElement === canvas) && (isArrow || e.code === "Space")) {
       e.preventDefault();
-      doAction(false);
+    }
+    if (e.code === "Space" && (arenaActive || document.activeElement === canvas)) {
+      doActionFor(player, false, true);
+    }
+    if (k === "q" && (arenaActive || document.activeElement === canvas)) {
+      doActionFor(player, true, true);
+    }
+    if (twoPlayer && e.code === "Enter") {
+      e.preventDefault();
+      doActionFor(player2, false, false);
+    }
+    if (twoPlayer && e.key === "Shift") {
+      doActionFor(player2, true, false);
     }
   });
   window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 
   document.querySelectorAll(".pad-btn").forEach((b) => {
     const dir = b.getAttribute("data-dir");
-    const on = () => { keys["pad_" + dir] = true; };
+    const on = () => { arenaActive = true; keys["pad_" + dir] = true; };
     const off = () => { keys["pad_" + dir] = false; };
     b.addEventListener("mousedown", on);
     b.addEventListener("mouseup", off);
@@ -320,16 +428,16 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     b.addEventListener("touchend", off);
   });
 
-  document.getElementById("miniAttackBtn")?.addEventListener("click", () => doAction(false));
-  superBtn?.addEventListener("click", () => doAction(true));
+  document.getElementById("miniAttackBtn")?.addEventListener("click", () => { arenaActive = true; doActionFor(player, false, true); });
+  superBtn?.addEventListener("click", () => doActionFor(player, true, true));
   document.getElementById("miniResetBtn")?.addEventListener("click", resetArena);
 
   function loop() {
     let dx = 0, dy = 0;
-    if (keys["a"] || keys["arrowleft"] || keys["pad_left"]) dx -= 1;
-    if (keys["d"] || keys["arrowright"] || keys["pad_right"]) dx += 1;
-    if (keys["w"] || keys["arrowup"] || keys["pad_up"]) dy -= 1;
-    if (keys["s"] || keys["arrowdown"] || keys["pad_down"]) dy += 1;
+    if (keys["a"] || keys["pad_left"] || (!twoPlayer && keys["arrowleft"])) dx -= 1;
+    if (keys["d"] || keys["pad_right"] || (!twoPlayer && keys["arrowright"])) dx += 1;
+    if (keys["w"] || keys["pad_up"] || (!twoPlayer && keys["arrowup"])) dy -= 1;
+    if (keys["s"] || keys["pad_down"] || (!twoPlayer && keys["arrowdown"])) dy += 1;
     if (dx !== 0 || dy !== 0) {
       const m = Math.hypot(dx, dy);
       player.fx = dx / m;
@@ -338,7 +446,37 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       player.y = Math.max(30, Math.min(400, player.y + player.fy * 4.2));
     }
 
-    // AI Bot update
+    if (twoPlayer) {
+      let dx2 = 0, dy2 = 0;
+      if (keys["arrowleft"]) dx2 -= 1;
+      if (keys["arrowright"]) dx2 += 1;
+      if (keys["arrowup"]) dy2 -= 1;
+      if (keys["arrowdown"]) dy2 += 1;
+      if (dx2 !== 0 || dy2 !== 0) {
+        const m2 = Math.hypot(dx2, dy2);
+        player2.fx = dx2 / m2;
+        player2.fy = dy2 / m2;
+        player2.x = Math.max(30, Math.min(850, player2.x + player2.fx * 4.2));
+        player2.y = Math.max(30, Math.min(400, player2.y + player2.fy * 4.2));
+      }
+    }
+
+    // Allies AI attacking Boss or Bot
+    for (const al of allies) {
+      al.t += 0.04;
+      const tx = boss.active ? boss.x : bot.x;
+      const ty = boss.active ? boss.y : bot.y;
+      al.x = Math.max(36, Math.min(840, al.x + Math.cos(al.t) * 1.8));
+      al.y = Math.max(36, Math.min(395, al.y + Math.sin(al.t * 1.2) * 1.5));
+      al.cd--;
+      if (al.cd <= 0 && (boss.active || botEnabled)) {
+        al.cd = 45;
+        const ax = tx - al.x, ay = ty - al.y, ad = Math.hypot(ax, ay) || 1;
+        projs.push({ owner: "p", x: al.x, y: al.y, vx: (ax / ad) * 6.5, vy: (ay / ad) * 6.5, r: 7, dmg: 18, col: "#22c55e" });
+      }
+    }
+
+    // Rival Bot update
     if (botEnabled && bot.hp > 0) {
       bot.t += 0.03;
       const targetX = boss.active ? boss.x : player.x;
@@ -360,7 +498,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
     ctx.fillRect(290, 396, 300, 26);
 
-    for (const m of mounds) {
+    for (const m of getMounds()) {
       ctx.beginPath();
       ctx.ellipse(m.x, m.y, 13, 8, 0, 0, Math.PI * 2);
       ctx.fillStyle = m.col;
@@ -396,14 +534,11 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fillStyle = p.col;
       ctx.fill();
-      if (p.owner === "p" && house.sleeping && Math.hypot(p.x - house.x, p.y - house.y) < 42) {
-        house.sleeping = false;
-        boss.active = true;
-        playSfx("evolve");
-        setStatus("🏠 Boss woke up IN-PLACE! Shoot it!", "🏠 ¡El Boss despertó EN EL SITIO! ¡Atácale!");
+      if ((p.owner === "p" || p.owner === "p2") && house.sleeping && Math.hypot(p.x - house.x, p.y - house.y) < 42) {
+        wakeBossNow();
         return false;
       }
-      if (p.owner === "p" && botEnabled && !boss.active && bot.hp > 0 && Math.hypot(p.x - bot.x, p.y - bot.y) < 28) {
+      if ((p.owner === "p" || p.owner === "p2") && botEnabled && !boss.active && bot.hp > 0 && Math.hypot(p.x - bot.x, p.y - bot.y) < 28) {
         bot.hp = Math.max(0, bot.hp - p.dmg);
         player.rage = Math.min(100, player.rage + 25);
         if (superBtn) superBtn.disabled = player.rage < 100;
@@ -419,18 +554,15 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
           player.rage = Math.min(100, player.rage + 28);
           if (superBtn) superBtn.disabled = player.rage < 100;
         }
-        if (boss.hp < 280 && boss.scale === 1) {
+        if (boss.hp < boss.maxHp * 0.7 && boss.scale === 1) {
           boss.scale = 2.6;
-          boss.specie = "charizard";
+          boss.specie = boss.evo || "charizard";
           playSfx("evolve");
-          setStatus("🍄 Boss evolved & grew GIANT!", "🍄 ¡El Boss evolucionó y creció GIGANTE!");
+          setStatus(`🍄 Boss evolved into ${boss.specie.toUpperCase()} & grew 4x!`, `🍄 ¡El Boss evolucionó a ${boss.specie.toUpperCase()} y creció 4x!`);
         }
         if (boss.hp <= 0) {
           boss.active = false;
           house.sleeping = true;
-          boss.hp = 400;
-          boss.scale = 1;
-          boss.specie = "charmeleon";
           playSfx("evolve");
           setStatus("⭐⭐⭐ YOU WIN! Boss returned to Minicasa to sleep!", "⭐⭐⭐ ¡GANASTE! ¡El Boss volvió a dormir a su Minicasa!");
         }
@@ -438,6 +570,11 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       }
       return p.x > 0 && p.x < canvas.width && p.y > 0 && p.y < canvas.height;
     });
+
+    for (const al of allies) {
+      const aImg = spriteImgs[al.specie];
+      if (aImg?.complete) ctx.drawImage(aImg, al.x - 22, al.y - 22, 44, 44);
+    }
 
     if (botEnabled && bot.hp > 0) {
       const bImg = spriteImgs[bot.specie];
@@ -447,6 +584,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     }
 
     if (boss.active) {
+      if (boss.jumpY > 0) boss.jumpY = Math.max(0, boss.jumpY - 2.2);
       const dxB = player.x - boss.x, dyB = player.y - boss.y, dB = Math.hypot(dxB, dyB) || 1;
       if (dB > 90) {
         boss.x += (dxB / dB) * 1.1;
@@ -454,17 +592,21 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       }
       const bSz = 56 * boss.scale;
       const bImg = spriteImgs[boss.specie];
-      if (bImg?.complete) ctx.drawImage(bImg, boss.x - bSz / 2, boss.y - bSz / 2, bSz, bSz);
+      if (bImg?.complete) ctx.drawImage(bImg, boss.x - bSz / 2, boss.y - bSz / 2 - boss.jumpY, bSz, bSz);
       ctx.fillStyle = "#a855f7";
-      ctx.fillRect(boss.x - 40, boss.y - bSz / 2 - 12, (80 * boss.hp) / boss.maxHp, 6);
+      ctx.fillRect(boss.x - 40, boss.y - bSz / 2 - 12 - boss.jumpY, (80 * boss.hp) / boss.maxHp, 6);
     }
 
-    const pImg = spriteImgs[player.specie];
-    if (pImg?.complete) ctx.drawImage(pImg, player.x - 28, player.y - 28, 56, 56);
-    ctx.fillStyle = "#22c55e";
-    ctx.fillRect(player.x - 24, player.y - 36, (48 * player.hp) / 100, 5);
-    ctx.fillStyle = "#facc15";
-    ctx.fillRect(player.x - 24, player.y - 30, (48 * player.rage) / 100, 4);
+    const drawP = (pl, col) => {
+      const pImg = spriteImgs[pl.specie];
+      if (pImg?.complete) ctx.drawImage(pImg, pl.x - 28, pl.y - 28, 56, 56);
+      ctx.fillStyle = col;
+      ctx.fillRect(pl.x - 24, pl.y - 36, (48 * pl.hp) / 100, 5);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(pl.x - 24, pl.y - 30, (48 * pl.rage) / 100, 4);
+    };
+    drawP(player, "#22c55e");
+    if (twoPlayer) drawP(player2, "#38bdf8");
 
     requestAnimationFrame(loop);
   }
