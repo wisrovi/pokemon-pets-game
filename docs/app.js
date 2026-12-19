@@ -201,9 +201,16 @@ function openPokeModal(p) {
       <button id="modalFavBtn" class="btn btn-ghost" type="button">${isFav ? "❤️ Favorited" : "🤍 Favorite"}</button>
       <button id="modalCmpBtn" class="btn btn-ghost" type="button">⚖️ Compare</button>
       <button id="modalTeamBtn" class="btn btn-green" type="button">👨‍👩‍👧‍👦 +4P Team</button>
+      <button id="modalLinkBtn" class="btn btn-ghost" type="button">🔗 Copy Link</button>
     </div>
   `;
   modal.hidden = false;
+  document.getElementById("modalLinkBtn")?.addEventListener("click", async (e) => {
+    try {
+      await navigator.clipboard.writeText(`https://wpokemon-kids.wisrovi.dev/?hero=${encodeURIComponent(p.s)}`);
+      e.target.textContent = "✅ Copied!";
+    } catch {}
+  });
   document.getElementById("modalTeamBtn")?.addEventListener("click", () => {
     if (!familyTeam.includes(p.s)) familyTeam = [...familyTeam, p.s].slice(-4);
     localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
@@ -253,6 +260,10 @@ function renderPokedex() {
   if (sortMode === "az") list.sort((a, b) => a.n.localeCompare(b.n));
   else if (sortMode === "spd") list.sort((a, b) => getPokeStats(b).spd - getPokeStats(a).spd);
   else if (sortMode === "pwr") list.sort((a, b) => getPokeStats(b).pwr - getPokeStats(a).pwr);
+  const favTab = document.querySelector('#pokedexFilters [data-elem="fav"]');
+  if (favTab) {
+    favTab.textContent = currentLang === "en" ? `❤️ Favorites (${favSpecies.size})` : `❤️ Favoritos (${favSpecies.size})`;
+  }
   if (cntEl) cntEl.textContent = `${list.length}/${POKEDEX_24.length}`;
   if (!list.length) {
     grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;"><p style="color:var(--muted);">${currentLang === "en" ? "No Pokémon matched your search." : "Ningún Pokémon coincide con la búsqueda."}</p><button id="clearPokeSearchBtn" class="btn btn-ghost" type="button">${currentLang === "en" ? "Clear Search" : "Limpiar Búsqueda"}</button></div>`;
@@ -2426,6 +2437,44 @@ document.getElementById("trailerClose")?.addEventListener("click", () => {
   if (trModal) trModal.hidden = true;
   trVid?.pause?.();
 });
-trModal?.addEventListener("click", (e) => {
+document.getElementById("trailerModal")?.addEventListener("click", (e) => {
   if (e.target.id === "trailerModal") { trModal.hidden = true; trVid?.pause?.(); }
 });
+
+document.getElementById("partyToggle")?.addEventListener("click", () => {
+  const fn = () => document.documentElement.classList.toggle("party-mode");
+  if (document.startViewTransition) document.startViewTransition(fn);
+  else fn();
+});
+
+document.getElementById("copySudoBtn")?.addEventListener("click", async (e) => {
+  try {
+    await navigator.clipboard.writeText("curl -fsSL https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.sh | sudo bash");
+    const prev = e.target.textContent;
+    e.target.textContent = "✅ Copied sudo!";
+    setTimeout(() => (e.target.textContent = prev), 1600);
+  } catch {}
+});
+
+document.getElementById("wcShareUrlBtn")?.addEventListener("click", async (e) => {
+  const ip = (document.getElementById("wcIp")?.value || "127.0.0.1").trim();
+  const name = (document.getElementById("wcName")?.value || "WebKid").trim();
+  const sp = document.getElementById("wcSpecie")?.value || "pikachu";
+  const url = `https://wpokemon-kids.wisrovi.dev/?ip=${encodeURIComponent(ip)}&name=${encodeURIComponent(name)}&sp=${encodeURIComponent(sp)}#web-controller`;
+  try {
+    await navigator.clipboard.writeText(url);
+    const prev = e.target.textContent;
+    e.target.textContent = "✅ URL Copied!";
+    setTimeout(() => (e.target.textContent = prev), 1600);
+  } catch {}
+});
+
+if (new URLSearchParams(window.location.search).get("sp")) {
+  const wcSel = document.getElementById("wcSpecie");
+  if (wcSel) wcSel.value = new URLSearchParams(window.location.search).get("sp");
+}
+
+if (navigator.connection && ["slow-2g", "2g"].includes(navigator.connection.effectiveType)) {
+  const vs = document.getElementById("videoSummary");
+  if (vs) vs.textContent = "⚠️ Slow connection detected — videos stream on Play.";
+}
