@@ -104,13 +104,16 @@
             <button class="tab-btn" data-hero="riolu" type="button">🥊 Riolu</button>
           </div>
           <div class="mini-toggles">
+            <button id="miniAddAllyBtn" class="lang-btn" type="button" data-en="➕ Add Ally" data-es="➕ Añadir Aliado">➕ Add Ally</button>
+            <button id="miniBossBtn" class="lang-btn" type="button" data-en="👹 Wake Boss" data-es="👹 Invocar Boss">👹 Wake Boss</button>
+            <button id="mini2PBtn" class="lang-btn" type="button">👥 2P: OFF</button>
             <button id="miniModeBtn" class="lang-btn" type="button">🤖 Bot: ON</button>
             <button id="miniSoundBtn" class="lang-btn" type="button">🔇 SFX: OFF</button>
           </div>
         </div>
 
         <div class="mini-arena-wrap reveal">
-          <canvas id="miniArenaCanvas" width="880" height="430"></canvas>
+          <canvas id="miniArenaCanvas" width="880" height="430" tabindex="0"></canvas>
           <div class="mini-controls">
             <div class="dpad">
               <button class="pad-btn" data-dir="up" type="button">⬆️</button>
