@@ -75,4 +75,27 @@ func TestHubHealthAndWebSocketMultiplayer(t *testing.T) {
 	if len(snap.Players) != 2 {
 		t.Fatalf("expected 2 players in stats, got %d", len(snap.Players))
 	}
+
+	// Verify CORS header on /health
+	if cors := resp.Header.Get("Access-Control-Allow-Origin"); cors != "*" {
+		t.Fatalf("expected CORS Access-Control-Allow-Origin=*, got %q", cors)
+	}
+
+	// Verify /bot/spawn and /reset endpoints
+	botResp, err := http.Post(ts.URL+"/bot/spawn", "application/json", strings.NewReader(`{"specie":"eevee"}`))
+	if err != nil {
+		t.Fatalf("bot spawn failed: %v", err)
+	}
+	botResp.Body.Close()
+	if botResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 from /bot/spawn, got %d", botResp.StatusCode)
+	}
+	resetResp, err := http.Post(ts.URL+"/reset", "application/json", nil)
+	if err != nil {
+		t.Fatalf("reset failed: %v", err)
+	}
+	resetResp.Body.Close()
+	if resetResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 from /reset, got %d", resetResp.StatusCode)
+	}
 }
