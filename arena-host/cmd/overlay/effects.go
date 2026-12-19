@@ -253,3 +253,73 @@ func drawHitBurst(dst *ebiten.Image, cx, cy float32, elem string, frac float32) 
 			3.0, col, true)
 	}
 }
+
+// drawMinicasa renders a cozy corner house where the Boss sleeps until woken by combat noise.
+func drawMinicasa(dst *ebiten.Image, cx, cy float32, sleeping, shaking bool, elapsed float64) {
+	ox := float32(0)
+	if shaking {
+		ox = float32(math.Sin(elapsed*55) * 6)
+	}
+	hx := cx + ox
+	hy := cy
+
+	// Shadow
+	vector.DrawFilledCircle(dst, hx, hy+28, 42, color.RGBA{15, 23, 42, 110}, true)
+	// Walls
+	vector.DrawFilledRect(dst, hx-30, hy-8, 60, 36, color.RGBA{254, 243, 199, 245}, true)
+	vector.StrokeRect(dst, hx-30, hy-8, 60, 36, 2.0, color.RGBA{120, 53, 15, 240}, true)
+	// Chimney
+	vector.DrawFilledRect(dst, hx+14, hy-38, 10, 18, color.RGBA{180, 83, 9, 245}, true)
+	// Roof (triangle via thick angled lines + fill)
+	for i := 0; i <= 26; i++ {
+		w := float32(i) * 1.45
+		vector.StrokeLine(dst, hx-w, hy-34+float32(i), hx+w, hy-34+float32(i), 2.0, color.RGBA{220, 38, 38, 245}, true)
+	}
+	// Door
+	doorCol := color.RGBA{120, 53, 15, 245}
+	if !sleeping {
+		doorCol = color.RGBA{15, 23, 42, 245}
+	}
+	vector.DrawFilledRect(dst, hx-9, hy+6, 18, 22, doorCol, true)
+	// Window
+	winCol := color.RGBA{56, 189, 248, 230}
+	if sleeping {
+		winCol = color.RGBA{250, 204, 21, 210}
+	}
+	vector.DrawFilledRect(dst, hx+13, hy+4, 11, 11, winCol, true)
+	vector.StrokeRect(dst, hx+13, hy+4, 11, 11, 1.2, color.RGBA{120, 53, 15, 230}, true)
+}
+
+// drawPickupItem renders crisp, recognizable arcade items instead of plain colored dots.
+func drawPickupItem(dst *ebiten.Image, kind string, cx, cy float32, elapsed float64) {
+	pulse := float32(1.0 + 0.08*math.Sin(elapsed*6))
+	switch kind {
+	case "berry":
+		// Juicy red/pink berry with green leaf and white shine
+		r := 14 * pulse
+		vector.DrawFilledCircle(dst, cx, cy+2, r, color.RGBA{239, 68, 68, 245}, true)
+		vector.StrokeCircle(dst, cx, cy+2, r, 2.0, color.RGBA{255, 255, 255, 220}, true)
+		vector.DrawFilledCircle(dst, cx-4, cy-2, 4, color.RGBA{255, 255, 255, 210}, true)
+		vector.StrokeLine(dst, cx, cy-r+2, cx+8, cy-r-7, 4.5, color.RGBA{34, 197, 94, 245}, true)
+	case "rage_orb":
+		// Golden lightning bolt inside glowing aura
+		vector.DrawFilledCircle(dst, cx, cy, 17*pulse, color.RGBA{250, 204, 21, 90}, true)
+		vector.StrokeCircle(dst, cx, cy, 17*pulse, 2.0, color.RGBA{250, 204, 21, 230}, true)
+		vector.StrokeLine(dst, cx+4, cy-11, cx-5, cy+1, 4.5, color.RGBA{250, 204, 21, 250}, true)
+		vector.StrokeLine(dst, cx-5, cy+1, cx+5, cy+1, 4.5, color.RGBA{250, 204, 21, 250}, true)
+		vector.StrokeLine(dst, cx+5, cy+1, cx-4, cy+12, 4.5, color.RGBA{255, 255, 255, 245}, true)
+	default:
+		// 5-point Shield Star
+		vector.DrawFilledCircle(dst, cx, cy, 16*pulse, color.RGBA{56, 189, 248, 95}, true)
+		for i := 0; i < 5; i++ {
+			a1 := elapsed*1.6 + float64(i)*(2*math.Pi/5) - math.Pi/2
+			a2 := a1 + (2*math.Pi/5)*2
+			x1 := cx + float32(math.Cos(a1)*14*float64(pulse))
+			y1 := cy + float32(math.Sin(a1)*14*float64(pulse))
+			x2 := cx + float32(math.Cos(a2)*14*float64(pulse))
+			y2 := cy + float32(math.Sin(a2)*14*float64(pulse))
+			vector.StrokeLine(dst, x1, y1, x2, y2, 3.0, color.RGBA{125, 211, 252, 245}, true)
+		}
+		vector.DrawFilledCircle(dst, cx, cy, 5, color.RGBA{255, 255, 255, 235}, true)
+	}
+}
