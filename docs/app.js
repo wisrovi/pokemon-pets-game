@@ -115,18 +115,40 @@ function renderEvolutionExplorer() {
 
 let pokedexSearchQuery = "";
 let hofFilterMode = "all";
+let hofBossFilter = "all";
 let hofTopLimit = 5;
 let favSpecies = new Set(JSON.parse(localStorage.getItem("wpk_favs") || "[]"));
 let compareList = [];
+let familyTeam = JSON.parse(localStorage.getItem("wpk_team4") || "[]");
 
 function getPokeStats(p) {
   const seed = p.s.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  return {
-    hp: 70 + (seed % 30),
-    spd: 68 + ((seed * 3) % 32),
-    pwr: 72 + ((seed * 7) % 28)
-  };
+  const hp = 70 + (seed % 30);
+  const spd = 68 + ((seed * 3) % 32);
+  const pwr = 72 + ((seed * 7) % 28);
+  const role = spd >= 88 ? "role-speed" : hp >= 88 ? "role-tank" : "role-striker";
+  return { hp, spd, pwr, role };
 }
+
+function renderTeamBuilder() {
+  const box = document.getElementById("teamBuilder");
+  if (!box) return;
+  if (!familyTeam.length) {
+    box.innerHTML = `<span>👨‍👩‍👧‍👦 ${currentLang === "en" ? "4P Family Team: Click any Pokémon to add up to 4!" : "Equipo Familiar 4P: ¡Pulsa cualquier Pokémon para añadir hasta 4!"}</span>`;
+    return;
+  }
+  const slots = familyTeam.map((sp) => {
+    const p = POKEDEX_24.find((x) => x.s === sp);
+    return `<span class="team-slot"><img src="assets/sprites/${sp}.png" alt="${sp}" />${p ? p.n : sp}</span>`;
+  }).join("");
+  box.innerHTML = `<span>👨‍👩‍👧‍👦 ${currentLang === "en" ? "Team" : "Equipo"} (${familyTeam.length}/4):</span> ${slots} <button id="clearTeamBtn" class="mini-link-btn" type="button">✕</button>`;
+  document.getElementById("clearTeamBtn")?.addEventListener("click", () => {
+    familyTeam = [];
+    localStorage.setItem("wpk_team4", "[]");
+    renderTeamBuilder();
+  });
+}
+renderTeamBuilder();
 
 function renderCompareBar() {
   const bar = document.getElementById("pokeCompareBar");
@@ -167,9 +189,16 @@ function openPokeModal(p) {
       <button id="modalWcBtn" class="btn btn-blue" type="button">${currentLang === "en" ? "📱 Web Controller" : "📱 Mando Web"}</button>
       <button id="modalFavBtn" class="btn btn-ghost" type="button">${isFav ? "❤️ Favorited" : "🤍 Favorite"}</button>
       <button id="modalCmpBtn" class="btn btn-ghost" type="button">⚖️ Compare</button>
+      <button id="modalTeamBtn" class="btn btn-green" type="button">👨‍👩‍👧‍👦 +4P Team</button>
     </div>
   `;
   modal.hidden = false;
+  document.getElementById("modalTeamBtn")?.addEventListener("click", () => {
+    if (!familyTeam.includes(p.s)) familyTeam = [...familyTeam, p.s].slice(-4);
+    localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
+    renderTeamBuilder();
+    modal.hidden = true;
+  });
   document.getElementById("modalPreviewBtn")?.addEventListener("click", () => {
     modal.hidden = true;
     const sel = document.getElementById("miniAllHeroSelect");
@@ -206,6 +235,7 @@ function renderPokedex() {
     if (currentElemFilter === "fav") return favSpecies.has(p.s);
     if (currentElemFilter === "starters") return p.st;
     if (currentElemFilter === "unlockables") return !p.st;
+    if (currentElemFilter.startsWith("role-")) return getPokeStats(p).role === currentElemFilter;
     return p.e === currentElemFilter;
   });
   if (cntEl) cntEl.textContent = `${list.length}/${POKEDEX_24.length}`;
@@ -1672,14 +1702,42 @@ document.querySelectorAll(".copy-btn").forEach((btn) => {
   });
 });
 
+const LANG_EXT = {
+  pt: {
+    "Desktop Preview": "Prévia Desktop",
+    "Web Controller": "Controle Web",
+    "24 Heroes": "24 Heróis",
+    "Videos": "Vídeos",
+    "Parents & FAQ": "Pais e FAQ",
+    "Contact": "Contato",
+    "⬇️ Install": "⬇️ Instalar"
+  },
+  fr: {
+    "Desktop Preview": "Aperçu Bureau",
+    "Web Controller": "Manette Web",
+    "24 Heroes": "24 Héros",
+    "Videos": "Vidéos",
+    "Parents & FAQ": "Parents & FAQ",
+    "Contact": "Contact",
+    "⬇️ Install": "⬇️ Installer"
+  }
+};
+
 function applyLang(lang) {
-  currentLang = lang;
-  localStorage.setItem("wpk_lang", lang);
+  currentLang = ["en", "es", "pt", "fr"].includes(lang) ? lang : "en";
+  localStorage.setItem("wpk_lang", currentLang);
   document.documentElement.lang = currentLang;
+  const sel = document.getElementById("langSelect");
+  if (sel) sel.value = currentLang;
   if (langBtn) langBtn.textContent = currentLang === "en" ? "ES" : "EN";
   document.querySelectorAll("[data-en]").forEach((el) => {
-    const val = el.getAttribute(`data-${currentLang}`);
-    if (val) el.innerHTML = val;
+    const enVal = el.getAttribute("data-en") || "";
+    if (currentLang === "pt" || currentLang === "fr") {
+      el.innerHTML = LANG_EXT[currentLang][enVal] || enVal;
+    } else {
+      const val = el.getAttribute(`data-${currentLang}`);
+      if (val) el.innerHTML = val;
+    }
   });
   updateBannerText();
   updateVideoPlayer();
@@ -1688,11 +1746,14 @@ function applyLang(lang) {
 }
 
 const langBtn = document.getElementById("langToggle");
-if (langBtn) {
-  langBtn.addEventListener("click", () => applyLang(currentLang === "en" ? "es" : "en"));
-}
+const langSel = document.getElementById("langSelect");
+if (langBtn) langBtn.addEventListener("click", () => applyLang(currentLang === "en" ? "es" : "en"));
+langSel?.addEventListener("change", (e) => applyLang(e.target.value));
 const savedLang = localStorage.getItem("wpk_lang");
-if (savedLang === "es" || savedLang === "en") applyLang(savedLang);
+if (savedLang) applyLang(savedLang);
+else if ((navigator.language || "").startsWith("es")) applyLang("es");
+else if ((navigator.language || "").startsWith("pt")) applyLang("pt");
+else if ((navigator.language || "").startsWith("fr")) applyLang("fr");
 
 function applyTheme(theme) {
   currentTheme = theme;
@@ -1811,6 +1872,9 @@ async function loadLeaderboard() {
       const todayPrefix = new Date().toISOString().slice(0, 10);
       rows = rows.filter((r) => String(r.created_at || "").startsWith(todayPrefix));
     }
+    if (hofBossFilter !== "all") {
+      rows = rows.filter((r) => String(r.boss_specie || "").toLowerCase() === hofBossFilter);
+    }
     if (podium) {
       const medals = ["🥇", "🥈", "🥉"];
       podium.innerHTML = rows.slice(0, 3).map((r, idx) =>
@@ -1853,6 +1917,10 @@ document.getElementById("hofTodayBtn")?.addEventListener("click", (e) => {
 document.getElementById("hofTop10Btn")?.addEventListener("click", (e) => {
   hofTopLimit = hofTopLimit === 5 ? 10 : 5;
   e.target.classList.toggle("active", hofTopLimit === 10);
+  loadLeaderboard();
+});
+document.getElementById("hofBossFilter")?.addEventListener("change", (e) => {
+  hofBossFilter = e.target.value || "all";
   loadLeaderboard();
 });
 document.getElementById("copyShareCardBtn")?.addEventListener("click", async (e) => {
@@ -1950,9 +2018,13 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
     try {
       setWcStatus(`Connecting to ws://${ip}:47851/ws ...`);
       ws = new WebSocket(`ws://${ip}:47851/ws`);
-      ws.onopen = () => {
+      let wakeLock = null;
+      const pingBadge = document.getElementById("wcPingBadge");
+      ws.onopen = async () => {
         connBtn.textContent = currentLang === "en" ? "🔌 Disconnect" : "🔌 Desconectar";
         setWcStatus(`✅ Connected to ${ip}!`);
+        if (pingBadge) { pingBadge.hidden = false; pingBadge.textContent = "🟢 LAN <10ms"; }
+        try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
         sendJson({ type: "JOIN_ARENA", playerId: pid, playerName: name, specie, element: elemMap[specie] || "electric" });
       };
       ws.onmessage = (ev) => {
@@ -1972,6 +2044,8 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
       };
       ws.onclose = () => {
         ws = null;
+        try { wakeLock?.release(); } catch {}
+        if (pingBadge) pingBadge.hidden = true;
         connBtn.textContent = currentLang === "en" ? "🔌 Connect to Arena" : "🔌 Conectar a la Arena";
         setWcStatus(currentLang === "en" ? "Disconnected." : "Desconectado.");
       };
@@ -2131,8 +2205,88 @@ document.getElementById("backToTop")?.addEventListener("click", () => window.scr
     vid.play?.().catch(() => {});
   });
 
-  // Global keyboard shortcuts: / -> search Pokedex, Esc -> close modals
+  // Hero 3D tilt, Before/After slider, Gallery filter, A11y, Random Poke, Print Guide, Quick Jump (Ctrl+K)
+  const stage = document.querySelector(".hero-stage");
+  stage?.addEventListener("mousemove", (e) => {
+    const r = stage.getBoundingClientRect();
+    const rx = ((e.clientY - r.top) / r.height - 0.5) * -8;
+    const ry = ((e.clientX - r.left) / r.width - 0.5) * 10;
+    stage.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+  });
+  stage?.addEventListener("mouseleave", () => { stage.style.transform = ""; });
+
+  document.getElementById("baSlider")?.addEventListener("input", (e) => {
+    const ov = document.getElementById("baOverlay");
+    if (ov) ov.style.clipPath = `inset(0 0 0 ${e.target.value}%)`;
+  });
+
+  document.querySelectorAll("#galleryFilters .tab-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#galleryFilters .tab-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      const f = b.getAttribute("data-gal") || "all";
+      document.querySelectorAll("[data-gal-item]").forEach((el) => {
+        el.style.display = f === "all" || el.getAttribute("data-gal-item") === f ? "" : "none";
+      });
+    });
+  });
+
+  document.getElementById("a11yToggle")?.addEventListener("click", () => {
+    document.documentElement.classList.toggle("a11y-hc");
+    localStorage.setItem("wpk_a11y", document.documentElement.classList.contains("a11y-hc") ? "1" : "0");
+  });
+  if (localStorage.getItem("wpk_a11y") === "1") document.documentElement.classList.add("a11y-hc");
+
+  document.getElementById("randomPokeBtn")?.addEventListener("click", () => {
+    const pick = POKEDEX_24[Math.floor(Math.random() * POKEDEX_24.length)];
+    if (pick) openPokeModal(pick);
+  });
+  document.getElementById("wcVibrateBtn")?.addEventListener("click", () => navigator.vibrate?.([30, 20, 30]));
+  document.getElementById("printGuideBtn")?.addEventListener("click", () => window.print());
+
+  const heroParam = new URLSearchParams(window.location.search).get("hero");
+  if (heroParam) {
+    const found = POKEDEX_24.find((x) => x.s === heroParam.toLowerCase());
+    if (found) setTimeout(() => openPokeModal(found), 400);
+  }
+
+  const qjModal = document.getElementById("quickJumpModal");
+  const qjInput = document.getElementById("qjInput");
+  const qjList = document.getElementById("qjList");
+  const qjItems = [
+    { label: "⬇️ Install PC + APK", href: "#install" },
+    { label: "🖥️ Desktop Preview", href: "#playable-arena" },
+    { label: "📱 Web Controller (iOS)", href: "#web-controller" },
+    { label: "🧬 24 Heroes Pokedex", href: "#pokedex" },
+    { label: "🎬 Promo Videos", href: "#videos" },
+    { label: "🛡️ Parents & FAQ", href: "#parents-faq" },
+    { label: "📩 Contact", href: "#contact" },
+    ...POKEDEX_24.map((p) => ({ label: `${ELEM_EMOJI[p.e] || "⭐"} ${p.n}`, poke: p }))
+  ];
+  function renderQJ(q = "") {
+    if (!qjList) return;
+    const ql = q.trim().toLowerCase();
+    const res = qjItems.filter((it) => it.label.toLowerCase().includes(ql)).slice(0, 8);
+    qjList.innerHTML = res.map((it, i) => `<div class="qj-item" data-qji="${i}"><span>${it.label}</span><span>↵</span></div>`).join("");
+    qjList.querySelectorAll(".qj-item").forEach((row) => {
+      row.addEventListener("click", () => {
+        const item = res[Number(row.getAttribute("data-qji"))];
+        if (qjModal) qjModal.hidden = true;
+        if (item?.poke) openPokeModal(item.poke);
+        else if (item?.href) document.querySelector(item.href)?.scrollIntoView({ behavior: "smooth" });
+      });
+    });
+  }
+  document.getElementById("quickJumpBtn")?.addEventListener("click", () => { if (qjModal) { qjModal.hidden = false; renderQJ(""); qjInput?.focus(); } });
+  document.getElementById("qjClose")?.addEventListener("click", () => { if (qjModal) qjModal.hidden = true; });
+  qjInput?.addEventListener("input", (e) => renderQJ(e.target.value));
+
+  // Global keyboard shortcuts: / -> search Pokedex, Ctrl+K -> Quick Jump, Esc -> close modals
   window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (qjModal) { qjModal.hidden = false; renderQJ(""); qjInput?.focus(); }
+    }
     if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
       e.preventDefault();
       const s = document.getElementById("pokedexSearch");
@@ -2141,6 +2295,7 @@ document.getElementById("backToTop")?.addEventListener("click", () => window.scr
     }
     if (e.key === "Escape") {
       const pm = document.getElementById("pokeModal"); if (pm) pm.hidden = true;
+      if (qjModal) qjModal.hidden = true;
       if (lbModal) lbModal.hidden = true;
     }
     if (lbModal && !lbModal.hidden) {
