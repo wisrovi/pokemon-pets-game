@@ -189,3 +189,57 @@ func TestMinicasaWakesBossOnNoise(t *testing.T) {
 		t.Fatalf("expected projectile hitting house to wake Boss and switch to boss mode, got mode=%s sleeping=%v boss=%v", snap.Mode, snap.House.Sleeping, snap.Boss)
 	}
 }
+
+func TestHouseClickPatrolAndReturnWhenNoPlayers(t *testing.T) {
+	eng := NewArenaEngine("PatrolHost")
+	if !eng.TriggerHouseClick() {
+		t.Fatal("expected TriggerHouseClick to wake Boss for patrol")
+	}
+	snap := eng.Snapshot()
+	if snap.Boss == nil || snap.House.Sleeping || !snap.Boss.PetActive || snap.Boss.Scale != 1.0 {
+		t.Fatalf("expected normal-size Boss patrolling with pet doggy, got boss=%+v sleeping=%v", snap.Boss, snap.House.Sleeping)
+	}
+	// Advance ~15s so Boss finishes 8s patrol and walks back home to sleep
+	for i := 0; i < 160; i++ {
+		eng.Step(0.1)
+	}
+	snap = eng.Snapshot()
+	if !snap.House.Sleeping || snap.Boss != nil {
+		t.Fatalf("expected Boss to return home and sleep after patrol, got sleeping=%v boss=%v", snap.House.Sleeping, snap.Boss)
+	}
+}
+
+func TestBossMushroomAndFireFlowerProgression(t *testing.T) {
+	eng := NewArenaEngine("BossProg")
+	eng.SetMode("boss")
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	for i := 0; i < 40; i++ {
+		eng.Step(0.1)
+	}
+	// Drop Boss HP below 85% -> should dig Mushroom (180s, Scale=1.5)
+	eng.mu.Lock()
+	eng.boss.hp = eng.boss.maxHP * 70 / 100
+	eng.boss.x = eng.house.x - 40
+	eng.boss.y = eng.house.y - 20
+	eng.mu.Unlock()
+	for i := 0; i < 30; i++ {
+		eng.Step(0.1)
+	}
+	snap := eng.Snapshot()
+	if snap.Boss.Scale != 1.5 || snap.Boss.MushroomSec <= 0 {
+		t.Fatalf("expected Boss to grow giant with Mushroom, got scale=%.1f mushroomSec=%.1f", snap.Boss.Scale, snap.Boss.MushroomSec)
+	}
+	// Drop Boss HP below 55% -> should dig Fire Flower (30s)
+	eng.mu.Lock()
+	eng.boss.hp = eng.boss.maxHP * 45 / 100
+	eng.boss.x = eng.house.x - 40
+	eng.boss.y = eng.house.y - 20
+	eng.mu.Unlock()
+	for i := 0; i < 30; i++ {
+		eng.Step(0.1)
+	}
+	snap = eng.Snapshot()
+	if snap.Boss.FlowerSec <= 0 || snap.Boss.FlowerSec > 30.0 {
+		t.Fatalf("expected Boss to acquire 30s Fire Flower, got flowerSec=%.1f", snap.Boss.FlowerSec)
+	}
+}
