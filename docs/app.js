@@ -145,7 +145,13 @@ function renderTeamBuilder() {
     const p = POKEDEX_24.find((x) => x.s === sp);
     return `<span class="team-slot"><img src="assets/sprites/${sp}.png" alt="${sp}" />${p ? p.n : sp}</span>`;
   }).join("");
-  box.innerHTML = `<span>👨‍👩‍👧‍👦 ${currentLang === "en" ? "Team" : "Equipo"} (${familyTeam.length}/4):</span> ${slots} ${synBadge} <button id="testTeamBtn" class="mini-link-btn" type="button">🖥️ Preview Team</button> <button id="clearTeamBtn" class="mini-link-btn" type="button">✕</button>`;
+  box.innerHTML = `<span>👨‍👩‍👧‍👦 ${currentLang === "en" ? "Team" : "Equipo"} (${familyTeam.length}/4):</span> ${slots} ${synBadge} <button id="testTeamBtn" class="mini-link-btn" type="button">🖥️ Preview Team</button> <button id="shareTeamBtn" class="mini-link-btn" type="button">🔗 Share</button> <button id="clearTeamBtn" class="mini-link-btn" type="button">✕</button>`;
+  document.getElementById("shareTeamBtn")?.addEventListener("click", async (e) => {
+    try {
+      await navigator.clipboard.writeText(`https://wpokemon-kids.wisrovi.dev/?team=${familyTeam.join(",")}#pokedex`);
+      e.target.textContent = "✅";
+    } catch {}
+  });
   document.getElementById("testTeamBtn")?.addEventListener("click", () => {
     const sel = document.getElementById("miniAllHeroSelect");
     if (sel && familyTeam[0]) { sel.value = familyTeam[0]; sel.dispatchEvent(new Event("change")); }
@@ -156,9 +162,19 @@ function renderTeamBuilder() {
   document.getElementById("clearTeamBtn")?.addEventListener("click", () => {
     familyTeam = [];
     localStorage.setItem("wpk_team4", "[]");
-    renderTeamBuilder();
+      const teamParam = new URLSearchParams(window.location.search).get("team");
+  if (teamParam) {
+    familyTeam = teamParam.split(",").map((s) => s.trim()).filter((s) => POKEDEX_24.some((p) => p.s === s)).slice(0, 4);
+    localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
+  }
+renderTeamBuilder();
   });
 }
+  const teamParam = new URLSearchParams(window.location.search).get("team");
+  if (teamParam) {
+    familyTeam = teamParam.split(",").map((s) => s.trim()).filter((s) => POKEDEX_24.some((p) => p.s === s)).slice(0, 4);
+    localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
+  }
 renderTeamBuilder();
 
 function renderCompareBar() {
@@ -230,7 +246,12 @@ function openPokeModal(p) {
   document.getElementById("modalTeamBtn")?.addEventListener("click", () => {
     if (!familyTeam.includes(p.s)) familyTeam = [...familyTeam, p.s].slice(-4);
     localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
-    renderTeamBuilder();
+      const teamParam = new URLSearchParams(window.location.search).get("team");
+  if (teamParam) {
+    familyTeam = teamParam.split(",").map((s) => s.trim()).filter((s) => POKEDEX_24.some((p) => p.s === s)).slice(0, 4);
+    localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
+  }
+renderTeamBuilder();
     modal.hidden = true;
   });
   document.getElementById("modalPreviewBtn")?.addEventListener("click", () => {
@@ -1773,7 +1794,12 @@ const LANG_EXT = {
     "⬇️ Install PC Arena + Phone App": "⬇️ Instalar Arena PC + App",
     "🖥️ Preview Desktop Demo": "🖥️ Ver Demo no Desktop",
     "▶ 15s Trailer": "▶ Trailer 15s",
-    "Install on Your PC.<br/>Summon Pokémon from Your Phone.": "Instale no seu PC.<br/>Invoque Pokémon pelo Celular."
+    "Install on Your PC.<br/>Summon Pokémon from Your Phone.": "Instale no seu PC.<br/>Invoque Pokémon pelo Celular.",
+    "🖥️ Interactive Desktop Preview (Windows & Ubuntu)": "🖥️ Prévia Interativa (Windows & Ubuntu)",
+    "📱 Web Controller (For iPhone, iPad & Chromebook)": "📱 Controle Web (iPhone, iPad e Chromebook)",
+    "🧬 24 Playable Pokémon & Starters Evolution": "🧬 24 Pokémon Jogáveis e Evoluções",
+    "⬇️ Install wPokemon Kids Arena": "⬇️ Instalar wPokemon Kids Arena",
+    "🛡️ For Parents & Schools — Safe Local Play": "🛡️ Para Pais e Escolas — Jogo Local Seguro"
   },
   fr: {
     "Desktop Preview": "Aperçu Bureau",
@@ -1786,7 +1812,12 @@ const LANG_EXT = {
     "⬇️ Install PC Arena + Phone App": "⬇️ Installer Arène PC + App",
     "🖥️ Preview Desktop Demo": "🖥️ Voir Démo Bureau",
     "▶ 15s Trailer": "▶ Bande-annonce 15s",
-    "Install on Your PC.<br/>Summon Pokémon from Your Phone.": "Installez sur votre PC.<br/>Invoquez vos Pokémon depuis le téléphone."
+    "Install on Your PC.<br/>Summon Pokémon from Your Phone.": "Installez sur votre PC.<br/>Invoquez vos Pokémon depuis le téléphone.",
+    "🖥️ Interactive Desktop Preview (Windows & Ubuntu)": "🖥️ Aperçu Bureau Interactif (Windows & Ubuntu)",
+    "📱 Web Controller (For iPhone, iPad & Chromebook)": "📱 Manette Web (iPhone, iPad & Chromebook)",
+    "🧬 24 Playable Pokémon & Starters Evolution": "🧬 24 Pokémon Jouables & Évolutions",
+    "⬇️ Install wPokemon Kids Arena": "⬇️ Installer wPokemon Kids Arena",
+    "🛡️ For Parents & Schools — Safe Local Play": "🛡️ Pour Parents & Écoles — Jeu Local Sûr"
   }
 };
 
@@ -2155,8 +2186,36 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
     b.addEventListener("touchend", stop);
   });
 
-  atkBtn?.addEventListener("click", () => { navigator.vibrate?.(25); sendJson({ type: "INPUT_ATTACK", playerId: pid }); });
-  supBtn?.addEventListener("click", () => { navigator.vibrate?.([40, 20, 40]); sendJson({ type: "INPUT_ULTIMATE", playerId: pid }); });
+  atkBtn?.addEventListener("click", () => { navigator.vibrate?.(25); playSfx("shoot"); sendJson({ type: "INPUT_ATTACK", playerId: pid }); });
+  supBtn?.addEventListener("click", () => { navigator.vibrate?.([40, 20, 40]); playSfx("super"); sendJson({ type: "INPUT_ULTIMATE", playerId: pid }); });
+
+  const wcJoy = document.getElementById("wcJoyWrap");
+  const wcKnob = document.getElementById("wcJoyKnob");
+  if (wcJoy && wcKnob) {
+    let wjActive = false;
+    const moveJoy = (cx, cy) => {
+      const r = wcJoy.getBoundingClientRect();
+      const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      const maxR = 22, d = Math.hypot(dx, dy) || 1, cl = Math.min(maxR, d);
+      const nx = (dx / d) * (cl / maxR), ny = (dy / d) * (cl / maxR);
+      wcKnob.style.transform = `translate(${nx * maxR}px, ${ny * maxR}px)`;
+      sendJson({ type: "INPUT_MOVE", playerId: pid, dx: Number(nx.toFixed(2)), dy: Number(ny.toFixed(2)) });
+    };
+    const endWcJoy = () => {
+      wjActive = false; wcKnob.style.transform = "translate(0px, 0px)";
+      sendJson({ type: "INPUT_MOVE", playerId: pid, dx: 0, dy: 0 });
+    };
+    wcJoy.addEventListener("pointerdown", (e) => { wjActive = true; wcJoy.setPointerCapture?.(e.pointerId); moveJoy(e.clientX, e.clientY); });
+    wcJoy.addEventListener("pointermove", (e) => { if (wjActive) moveJoy(e.clientX, e.clientY); });
+    wcJoy.addEventListener("pointerup", endWcJoy);
+    wcJoy.addEventListener("pointercancel", endWcJoy);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !ws && localStorage.getItem("wpk_wc_auto") === "1") {
+      document.getElementById("wcRetryBtn")?.click();
+    }
+  });
 
   const qrImg = document.getElementById("wcQrImg");
   if (qrImg) {
@@ -2442,7 +2501,12 @@ document.getElementById("randomTeamBtn")?.addEventListener("click", () => {
   const pool = [...POKEDEX_24].sort(() => Math.random() - 0.5).slice(0, 4);
   familyTeam = pool.map((p) => p.s);
   localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
-  renderTeamBuilder();
+    const teamParam = new URLSearchParams(window.location.search).get("team");
+  if (teamParam) {
+    familyTeam = teamParam.split(",").map((s) => s.trim()).filter((s) => POKEDEX_24.some((p) => p.s === s)).slice(0, 4);
+    localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
+  }
+renderTeamBuilder();
   playSfx("evolve");
 });
 
