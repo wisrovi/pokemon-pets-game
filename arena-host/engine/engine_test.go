@@ -216,7 +216,7 @@ func TestBossMushroomAndFireFlowerProgression(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		eng.Step(0.1)
 	}
-	// Drop Boss HP below 85% -> should dig Mushroom (180s, Scale=1.5)
+	// Drop Boss HP below 85% -> should dig Mushroom (180s, Scale=5.0)
 	eng.mu.Lock()
 	eng.boss.hp = eng.boss.maxHP * 70 / 100
 	eng.boss.x = eng.house.x - 40
@@ -226,8 +226,8 @@ func TestBossMushroomAndFireFlowerProgression(t *testing.T) {
 		eng.Step(0.1)
 	}
 	snap := eng.Snapshot()
-	if snap.Boss.Scale != 1.5 || snap.Boss.MushroomSec <= 0 {
-		t.Fatalf("expected Boss to grow giant with Mushroom, got scale=%.1f mushroomSec=%.1f", snap.Boss.Scale, snap.Boss.MushroomSec)
+	if snap.Boss.Scale != 5.0 || snap.Boss.MushroomSec <= 0 {
+		t.Fatalf("expected Boss to grow 5x giant with Mushroom, got scale=%.1f mushroomSec=%.1f", snap.Boss.Scale, snap.Boss.MushroomSec)
 	}
 	// Drop Boss HP below 55% -> should dig Fire Flower (30s)
 	eng.mu.Lock()
