@@ -40,11 +40,14 @@ data class ArenaStateView(
 object HeroCatalog {
     val heroes: List<PokemonHero> = listOf(
         PokemonHero("pikachu", "Pikachu", "electric", 0xFFFACC15),
+        PokemonHero("charmander", "Charmander", "fire", 0xFFFF6B35),
+        PokemonHero("squirtle", "Squirtle", "water", 0xFF3498DB),
+        PokemonHero("bulbasaur", "Bulbasaur", "grass", 0xFF2ECC71),
+        PokemonHero("eevee", "Eevee", "normal", 0xFFD4A373),
+        PokemonHero("riolu", "Riolu", "fighting", 0xFFEF4444),
         PokemonHero("charizard", "Charizard", "fire", 0xFFFF6B35),
         PokemonHero("blastoise", "Blastoise", "water", 0xFF3498DB),
         PokemonHero("venusaur", "Venusaur", "grass", 0xFF2ECC71),
-        PokemonHero("eevee", "Eevee", "normal", 0xFFD4A373),
-        PokemonHero("riolu", "Riolu", "fighting", 0xFFEF4444),
         PokemonHero("torchic", "Torchic", "fire", 0xFFFF6B35),
         PokemonHero("mudkip", "Mudkip", "water", 0xFF3498DB),
         PokemonHero("treecko", "Treecko", "grass", 0xFF2ECC71),
@@ -66,7 +69,7 @@ object HeroCatalog {
     )
 
     val starterSpecies: Set<String> = setOf(
-        "pikachu", "charizard", "blastoise", "venusaur", "eevee", "riolu"
+        "pikachu", "charmander", "squirtle", "bulbasaur", "eevee", "riolu"
     )
 
     fun findBySpecie(specie: String): PokemonHero {
