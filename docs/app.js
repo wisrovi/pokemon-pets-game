@@ -201,6 +201,28 @@ document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
   tick();
 })();
 
+const contactForm = document.getElementById("contactForm");
+if (contactForm) {
+  contactForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = document.getElementById("cName")?.value?.trim() || "";
+    const subj = document.getElementById("cSubject")?.value?.trim() || "wPokemon Kids Arena";
+    const msg = document.getElementById("cMessage")?.value?.trim() || "";
+    const body = encodeURIComponent(`From: ${name}\n\n${msg}`);
+    window.location.href = `mailto:wpokemon-kids@wisrovi.dev?subject=${encodeURIComponent(subj)}&body=${body}`;
+  });
+}
+
+const copyEmailBtn = document.getElementById("copyEmailBtn");
+if (copyEmailBtn) {
+  copyEmailBtn.addEventListener("click", async () => {
+    await navigator.clipboard.writeText("wpokemon-kids@wisrovi.dev");
+    const prev = copyEmailBtn.textContent;
+    copyEmailBtn.textContent = currentLang === "en" ? "✅ Copied: wpokemon-kids@wisrovi.dev" : "✅ Copiado: wpokemon-kids@wisrovi.dev";
+    setTimeout(() => (copyEmailBtn.textContent = prev), 1800);
+  });
+}
+
 highlightOS();
 loadVersion();
 renderShowcaseTab();
