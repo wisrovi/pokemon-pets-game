@@ -1810,7 +1810,7 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 	if e.mode == "boss" && e.boss != nil {
 		sc := 1.0
 		if e.boss.mushroomTimer > 0 {
-			sc = 1.5
+			sc = 5.0
 		}
 		bossView = &types.BossView{
 			ID:          e.boss.id,
