@@ -38,9 +38,9 @@
       </a>
       <nav class="nav">
         <a href="#playable-arena" data-en="Try Live" data-es="Probar Arena">Try Live</a>
+        <a href="#web-controller" data-en="Web Controller" data-es="Mando Web">Web Controller</a>
         <a href="#pokedex" data-en="24 Heroes" data-es="24 Héroes">24 Heroes</a>
         <a href="#videos" data-en="Videos" data-es="Videos">Videos</a>
-        <a href="#setup-modes" data-en="Home vs Travel" data-es="Casa vs Viaje">Home vs Travel</a>
         <a href="#contact" data-en="Contact" data-es="Contacto">Contact</a>
         <a href="#install" class="btn btn-sm btn-gold" data-en="⬇️ Install" data-es="⬇️ Instalar">⬇️ Install</a>
         <button id="themeToggle" class="lang-btn" type="button" title="Toggle Light/Dark">☀️</button>
@@ -128,6 +128,54 @@
               <button id="miniAttackBtn" class="btn btn-red" type="button">⚔️ Attack / ⛏ Dig</button>
               <button id="miniSuperBtn" class="btn btn-gold" type="button" disabled>⚡ SUPER!</button>
               <button id="miniResetBtn" class="btn btn-ghost" type="button">🔄 Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOP 5 HALL OF FAME -->
+        <div class="hof-card reveal" id="leaderboardCard">
+          <h3 data-en="🏆 Hall of Fame — Fastest Boss Victories" data-es="🏆 Salón de la Fama — Victorias Más Rápidas">🏆 Hall of Fame — Fastest Boss Victories</h3>
+          <div id="leaderboardList" class="hof-list">Loading Hall of Fame...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BROWSER / iPHONE / iPAD WEB CONTROLLER -->
+    <section id="web-controller" class="section">
+      <div class="container">
+        <h2 class="section-title reveal" data-en="📱 Web Controller (For iPhone, iPad & Chromebook)" data-es="📱 Mando Web (Para iPhone, iPad y Chromebook)">📱 Web Controller (For iPhone, iPad & Chromebook)</h2>
+        <p class="section-sub reveal" data-en="No APK needed on iOS or laptops! Enter your LAN Arena IP (e.g. 192.168.1.50) to connect directly over WebSocket (:47851)." data-es="¡Sin instalar APK en iPhone, iPad o portátil! Introduce la IP de tu Arena (ej. 192.168.1.50) para conectarte por WebSocket (:47851).">
+          No APK needed on iOS or laptops! Enter your LAN Arena IP (e.g. 192.168.1.50) to connect directly over WebSocket (:47851).
+        </p>
+
+        <div class="wc-card spotlight reveal">
+          <div class="wc-setup">
+            <input id="wcName" type="text" placeholder="Player Name / Nombre" value="WebKid" maxlength="16" />
+            <input id="wcIp" type="text" placeholder="Arena IP (e.g. 192.168.1.50)" value="127.0.0.1" />
+            <select id="wcSpecie">
+              <option value="pikachu">⚡ Pikachu</option>
+              <option value="charmander">🔥 Charmander</option>
+              <option value="squirtle">💧 Squirtle</option>
+              <option value="bulbasaur">🌿 Bulbasaur</option>
+              <option value="eevee">⭐ Eevee</option>
+              <option value="riolu">🥊 Riolu</option>
+            </select>
+            <button id="wcConnectBtn" class="btn btn-green" type="button" data-en="🔌 Connect to Arena" data-es="🔌 Conectar a la Arena">🔌 Connect to Arena</button>
+            <button id="wcFullscreenBtn" class="btn btn-ghost" type="button" data-en="⛶ Fullscreen" data-es="⛶ Pantalla Completa">⛶ Fullscreen</button>
+          </div>
+          <div id="wcStatus" class="wc-status" data-en="Disconnected — Enter your Arena LAN IP and tap Connect." data-es="Desconectado — Escribe la IP de tu Arena y pulsa Conectar.">Disconnected — Enter your Arena LAN IP and tap Connect.</div>
+          <div id="wcPad" class="wc-pad">
+            <div class="dpad">
+              <button class="pad-btn wc-dir" data-dx="0" data-dy="-1" type="button">⬆️</button>
+              <div class="dpad-mid">
+                <button class="pad-btn wc-dir" data-dx="-1" data-dy="0" type="button">⬅️</button>
+                <button class="pad-btn wc-dir" data-dx="0" data-dy="1" type="button">⬇️</button>
+                <button class="pad-btn wc-dir" data-dx="1" data-dy="0" type="button">➡️</button>
+              </div>
+            </div>
+            <div class="wc-actions">
+              <button id="wcAttackBtn" class="btn btn-red btn-lg" type="button">⚔️ ATTACK</button>
+              <button id="wcSuperBtn" class="btn btn-gold btn-lg" type="button" disabled>⚡ SUPER!</button>
             </div>
           </div>
         </div>
