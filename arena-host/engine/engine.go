@@ -25,7 +25,28 @@ const (
 	magnetForce        = 210.0
 	wallDamageInterval = 0.45
 	wallContactDamage  = 8
+	bossRadius         = 54.0
+	bossClickCD        = 1.1
 )
+
+type bossFighter struct {
+	id            string
+	name          string
+	specie        string
+	element       string
+	x, y          float64
+	vx, vy        float64
+	z, vz         float64
+	facingX       float64
+	facingY       float64
+	hp            int
+	maxHP         int
+	hitFlashTimer float64
+	aiTimer       float64
+	clickCD       float64
+	actionText    string
+	actionTimer   float64
+}
 
 type fighter struct {
 	id             string
@@ -84,6 +105,8 @@ type pickup struct {
 type ArenaEngine struct {
 	mu           sync.Mutex
 	hostName     string
+	mode         string // pvp, boss
+	boss         *bossFighter
 	players      map[string]*fighter
 	playerOrder  []string
 	projectiles  []*projectile
@@ -109,10 +132,144 @@ func NewArenaEngine(hostName string) *ArenaEngine {
 	}
 	return &ArenaEngine{
 		hostName: hostName,
+		mode:     "pvp",
 		players:  make(map[string]*fighter),
 		phase:    "warm_up",
 		rng:      rand.New(rand.NewSource(42)),
 	}
+}
+
+func (e *ArenaEngine) SetMode(mode string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	m := strings.ToLower(strings.TrimSpace(mode))
+	if m != "boss" {
+		m = "pvp"
+	}
+	e.mode = m
+	e.projectiles = nil
+	e.pickups = nil
+	if m == "boss" {
+		e.spawnBossLocked()
+		if len(e.players) >= 1 {
+			e.startCountdownLocked()
+		} else {
+			e.phase = "warm_up"
+		}
+	} else {
+		e.boss = nil
+		if len(e.players) >= 2 {
+			e.startCountdownLocked()
+		} else {
+			e.phase = "warm_up"
+		}
+	}
+	return e.mode
+}
+
+func (e *ArenaEngine) GetMode() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.mode
+}
+
+func (e *ArenaEngine) spawnBossLocked() {
+	hp := 500 + len(e.players)*150
+	e.boss = &bossFighter{
+		id:      "boss_1",
+		name:    "MEGA BOSS",
+		specie:  "zoroark_hisui",
+		element: "dragon",
+		x:       types.ArenaWidth / 2,
+		y:       types.ArenaHeight / 2,
+		facingX: 1,
+		hp:      hp,
+		maxHP:   hp,
+		aiTimer: 2.0,
+	}
+}
+
+// TriggerBossClick makes the Boss jump and execute a random Boss action when clicked.
+func (e *ArenaEngine) TriggerBossClick() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.mode != "boss" || e.boss == nil || e.boss.hp <= 0 {
+		return false
+	}
+	if e.boss.clickCD > 0 {
+		return false
+	}
+	e.boss.clickCD = bossClickCD
+	e.boss.vz = 420.0
+	e.executeRandomBossActionLocked("CLICK! ")
+	return true
+}
+
+func (e *ArenaEngine) executeRandomBossActionLocked(prefix string) {
+	b := e.boss
+	if b == nil {
+		return
+	}
+	action := e.rng.Intn(4)
+	switch action {
+	case 0:
+		b.actionText = prefix + "NOVA BLAST!"
+		b.actionTimer = 1.8
+		for i := 0; i < 8; i++ {
+			ang := float64(i) * (2 * math.Pi / 8.0)
+			e.nextProjID++
+			e.projectiles = append(e.projectiles, &projectile{
+				id:        fmt.Sprintf("bp%d", e.nextProjID),
+				ownerID:   b.id,
+				element:   b.element,
+				x:         b.x + math.Cos(ang)*(bossRadius+6),
+				y:         b.y + math.Sin(ang)*(bossRadius+6),
+				vx:        math.Cos(ang) * 380,
+				vy:        math.Sin(ang) * 380,
+				radius:    16,
+				damage:    16,
+				knockback: 220,
+				life:      1.6,
+			})
+		}
+	case 1:
+		b.actionText = prefix + "METEOR SLAM!"
+		b.actionTimer = 1.8
+		e.screenShake = 0.35
+		for _, f := range e.players {
+			if f.state == "ko" || f.state == "respawning" {
+				continue
+			}
+			dx := f.x - b.x
+			dy := f.y - b.y
+			d := math.Hypot(dx, dy)
+			if d < 280 && d > 0.1 {
+				e.applyDamageLocked(f, b.id, "fire", 18, (dx/d)*320, (dy/d)*320, false)
+			}
+		}
+	case 2:
+		b.actionText = prefix + "FURY DASH!"
+		b.actionTimer = 1.8
+		if len(e.playerOrder) > 0 {
+			target := e.players[e.playerOrder[e.rng.Intn(len(e.playerOrder))]]
+			if target != nil {
+				dx := target.x - b.x
+				dy := target.y - b.y
+				d := math.Hypot(dx, dy)
+				if d > 1 {
+					b.vx = (dx / d) * 460
+					b.vy = (dy / d) * 460
+					b.facingX = dx / d
+					b.facingY = dy / d
+				}
+			}
+		}
+	case 3:
+		b.actionText = prefix + "LOOT DROP!"
+		b.actionTimer = 1.8
+		e.spawnPickupLocked()
+	}
+	e.emit("ultimate", b.actionText, b.element, b.x, b.y-60, 0)
 }
 
 func (e *ArenaEngine) emit(kind, text, element string, x, y float64, val int) {
@@ -208,7 +365,14 @@ func (e *ArenaEngine) JoinPlayer(id, name, specie, element string) {
 	e.playerOrder = append(e.playerOrder, id)
 	e.emit("spawn", name+" joined!", el, x, y, 0)
 
-	if e.phase == "warm_up" && len(e.players) >= 2 {
+	minToStart := 2
+	if e.mode == "boss" {
+		minToStart = 1
+		if e.boss == nil {
+			e.spawnBossLocked()
+		}
+	}
+	if e.phase == "warm_up" && len(e.players) >= minToStart {
 		e.startCountdownLocked()
 	}
 }
@@ -227,7 +391,11 @@ func (e *ArenaEngine) LeavePlayer(id string) {
 		}
 	}
 	e.playerOrder = filtered
-	if len(e.players) < 2 && (e.phase == "countdown" || e.phase == "fighting") {
+	minToStay := 2
+	if e.mode == "boss" {
+		minToStay = 1
+	}
+	if len(e.players) < minToStay && (e.phase == "countdown" || e.phase == "fighting") {
 		e.phase = "warm_up"
 		e.phaseTimer = 0
 	}
@@ -366,6 +534,16 @@ func (e *ArenaEngine) aimAssistLocked(f *fighter, maxDist, maxAngleDeg float64) 
 	bestDist := maxDist
 	bestX, bestY := fx, fy
 
+	if e.mode == "boss" && e.boss != nil && e.boss.hp > 0 {
+		dx := e.boss.x - f.x
+		dy := e.boss.y - f.y
+		d := math.Hypot(dx, dy)
+		if d > 1 && d <= maxDist+120 {
+			return dx / d, dy / d
+		}
+		return bestX, bestY
+	}
+
 	for _, other := range e.players {
 		if other.id == f.id || other.state == "ko" || other.state == "respawning" {
 			continue
@@ -394,6 +572,9 @@ func (e *ArenaEngine) startCountdownLocked() {
 	e.winnerSpecie = ""
 	e.projectiles = nil
 	e.pickups = nil
+	if e.mode == "boss" {
+		e.spawnBossLocked()
+	}
 	n := len(e.playerOrder)
 	for i, pid := range e.playerOrder {
 		f := e.players[pid]
@@ -434,7 +615,11 @@ func (e *ArenaEngine) Step(dt float64) {
 
 	switch e.phase {
 	case "warm_up":
-		if len(e.players) >= 2 {
+		minStart := 2
+		if e.mode == "boss" {
+			minStart = 1
+		}
+		if len(e.players) >= minStart {
 			e.startCountdownLocked()
 		}
 	case "countdown":
@@ -453,7 +638,11 @@ func (e *ArenaEngine) Step(dt float64) {
 	case "ended":
 		e.phaseTimer -= dt
 		if e.phaseTimer <= 0 {
-			if len(e.players) >= 2 {
+			minStart := 2
+			if e.mode == "boss" {
+				minStart = 1
+			}
+			if len(e.players) >= minStart {
 				e.startCountdownLocked()
 			} else {
 				e.phase = "warm_up"
@@ -476,6 +665,9 @@ func (e *ArenaEngine) Step(dt float64) {
 	}
 
 	e.stepFightersLocked(dt)
+	if e.mode == "boss" {
+		e.stepBossLocked(dt)
+	}
 	e.stepProjectilesLocked(dt)
 	e.stepPickupsLocked(dt)
 
@@ -649,6 +841,86 @@ func (e *ArenaEngine) stepFightersLocked(dt float64) {
 	}
 }
 
+func (e *ArenaEngine) stepBossLocked(dt float64) {
+	b := e.boss
+	if b == nil || b.hp <= 0 {
+		return
+	}
+	if b.hitFlashTimer > 0 {
+		b.hitFlashTimer -= dt
+	}
+	if b.clickCD > 0 {
+		b.clickCD -= dt
+	}
+	if b.actionTimer > 0 {
+		b.actionTimer -= dt
+		if b.actionTimer <= 0 {
+			b.actionText = ""
+		}
+	}
+
+	// Jump arc physics (triggered by clicking the Boss!)
+	if b.z > 0 || b.vz != 0 {
+		b.z += b.vz * dt
+		b.vz -= 1150.0 * dt
+		if b.z <= 0 {
+			b.z = 0
+			b.vz = 0
+			e.screenShake = 0.25
+		}
+	}
+
+	// Find nearest active player to chase
+	var nearest *fighter
+	bestD := 1e9
+	for _, f := range e.players {
+		if f.state == "ko" || f.state == "respawning" {
+			continue
+		}
+		d := math.Hypot(f.x-b.x, f.y-b.y)
+		if d < bestD {
+			bestD = d
+			nearest = f
+		}
+	}
+	if nearest != nil && bestD > 75 {
+		nx := (nearest.x - b.x) / bestD
+		ny := (nearest.y - b.y) / bestD
+		b.vx = b.vx*0.85 + nx*135.0*0.15
+		b.vy = b.vy*0.85 + ny*135.0*0.15
+		b.facingX = nx
+		b.facingY = ny
+	} else {
+		b.vx *= 0.88
+		b.vy *= 0.88
+	}
+
+	b.x += b.vx * dt
+	b.y += b.vy * dt
+	minX := types.WallMargin + bossRadius
+	maxX := types.ArenaWidth - types.WallMargin - bossRadius
+	minY := types.WallMargin + bossRadius
+	maxY := types.ArenaHeight - types.WallMargin - bossRadius
+	if b.x < minX {
+		b.x = minX
+	} else if b.x > maxX {
+		b.x = maxX
+	}
+	if b.y < minY {
+		b.y = minY
+	} else if b.y > maxY {
+		b.y = maxY
+	}
+
+	if e.phase == "fighting" {
+		b.aiTimer -= dt
+		if b.aiTimer <= 0 {
+			b.aiTimer = 2.4
+			e.executeRandomBossActionLocked("")
+		}
+	}
+}
+
 func (e *ArenaEngine) stepProjectilesLocked(dt float64) {
 	kept := e.projectiles[:0]
 	for _, p := range e.projectiles {
@@ -660,21 +932,16 @@ func (e *ArenaEngine) stepProjectilesLocked(dt float64) {
 		}
 
 		hit := false
-		for _, target := range e.players {
-			if target.id == p.ownerID || target.state == "ko" || target.state == "respawning" {
-				continue
-			}
-			if math.Hypot(target.x-p.x, target.y-p.y) <= playerRadius+p.radius {
+		// In boss mode, player projectiles hit the Boss (co-op friendly fire off)
+		if e.mode == "boss" && e.boss != nil && e.boss.hp > 0 && p.ownerID != e.boss.id {
+			if math.Hypot(e.boss.x-p.x, e.boss.y-p.y) <= bossRadius+p.radius {
 				hit = true
-				speed := math.Hypot(p.vx, p.vy)
-				kx, ky := 0.0, 0.0
-				if speed > 1 {
-					kx = (p.vx / speed) * p.knockback
-					ky = (p.vy / speed) * p.knockback
-				}
-				e.applyDamageLocked(target, p.ownerID, p.element, p.damage, kx, ky, p.isUltimate)
+				e.boss.hp = max(0, e.boss.hp-p.damage)
+				e.boss.hitFlashTimer = 0.16
+				e.emit("damage", fmt.Sprintf("-%d", p.damage), p.element, e.boss.x, e.boss.y-40, p.damage)
 				if owner, ok := e.players[p.ownerID]; ok {
 					owner.idleCombatSec = 0
+					owner.damageDealt += p.damage
 					if !p.isUltimate {
 						owner.rage = min(100, owner.rage+24)
 					}
@@ -682,14 +949,39 @@ func (e *ArenaEngine) stepProjectilesLocked(dt float64) {
 						owner.hp = min(owner.maxHP, owner.hp+4)
 					}
 				}
-				if p.element == "fire" {
-					target.burnTimer = 1.5
-				} else if p.element == "ice" {
-					target.slowTimer = 1.5
-				} else if p.element == "electric" {
-					target.stunTimer = 0.2
+			}
+		} else {
+			for _, target := range e.players {
+				if target.id == p.ownerID || target.state == "ko" || target.state == "respawning" {
+					continue
 				}
-				break
+				if math.Hypot(target.x-p.x, target.y-p.y) <= playerRadius+p.radius {
+					hit = true
+					speed := math.Hypot(p.vx, p.vy)
+					kx, ky := 0.0, 0.0
+					if speed > 1 {
+						kx = (p.vx / speed) * p.knockback
+						ky = (p.vy / speed) * p.knockback
+					}
+					e.applyDamageLocked(target, p.ownerID, p.element, p.damage, kx, ky, p.isUltimate)
+					if owner, ok := e.players[p.ownerID]; ok {
+						owner.idleCombatSec = 0
+						if !p.isUltimate {
+							owner.rage = min(100, owner.rage+24)
+						}
+						if p.element == "grass" {
+							owner.hp = min(owner.maxHP, owner.hp+4)
+						}
+					}
+					if p.element == "fire" {
+						target.burnTimer = 1.5
+					} else if p.element == "ice" {
+						target.slowTimer = 1.5
+					} else if p.element == "electric" {
+						target.stunTimer = 0.2
+					}
+					break
+				}
 			}
 		}
 		if !hit || p.isUltimate {
@@ -792,6 +1084,29 @@ func (e *ArenaEngine) checkMatchEndLocked() {
 			alive = append(alive, f)
 		}
 	}
+	if e.mode == "boss" {
+		if e.boss != nil && e.boss.hp <= 0 {
+			sort.Slice(alive, func(i, j int) bool {
+				return alive[i].damageDealt > alive[j].damageDealt
+			})
+			var mvp *fighter
+			if len(alive) > 0 {
+				mvp = alive[0]
+			}
+			e.finishMatchLocked(mvp)
+			return
+		}
+		if len(alive) == 0 || e.phaseTimer <= 0 {
+			e.phase = "ended"
+			e.phaseTimer = endedDuration
+			e.winnerID = "boss"
+			e.winnerName = "MEGA BOSS"
+			e.emit("match_end", "MEGA BOSS WINS!", "dragon", types.ArenaWidth/2, types.ArenaHeight/2, 0)
+			return
+		}
+		return
+	}
+
 	if len(e.players) >= 2 && len(alive) <= 1 {
 		var win *fighter
 		if len(alive) == 1 {
@@ -903,9 +1218,29 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		cdSec = int(math.Ceil(e.phaseTimer))
 	}
 
+	var bossView *types.BossView
+	if e.mode == "boss" && e.boss != nil {
+		bossView = &types.BossView{
+			ID:         e.boss.id,
+			Name:       e.boss.name,
+			Specie:     e.boss.specie,
+			Element:    e.boss.element,
+			X:          e.boss.x,
+			Y:          e.boss.y,
+			Z:          e.boss.z,
+			FacingX:    e.boss.facingX,
+			FacingY:    e.boss.facingY,
+			HP:         e.boss.hp,
+			MaxHP:      e.boss.maxHP,
+			HitFlash:   e.boss.hitFlashTimer > 0,
+			ActionText: e.boss.actionText,
+		}
+	}
+
 	return types.ArenaSnapshot{
 		Type:         "ARENA_STATE",
 		HostName:     e.hostName,
+		Mode:         e.mode,
 		Phase:        e.phase,
 		TimeLeftSec:  timeLeft,
 		CountdownSec: cdSec,
@@ -914,6 +1249,7 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		WinnerSpecie: e.winnerSpecie,
 		ScreenShake:  e.screenShake,
 		MagnetActive: magnetActive,
+		Boss:         bossView,
 		Players:      players,
 		Projectiles:  projs,
 		Pickups:      pks,
