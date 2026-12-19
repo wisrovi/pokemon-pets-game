@@ -37,6 +37,15 @@ type houseState struct {
 	shakeTimer float64
 }
 
+type dirtMound struct {
+	id           string
+	offsetX      float64
+	offsetY      float64
+	shiny        bool
+	diggingTimer float64
+	respawnTimer float64
+}
+
 type bossFighter struct {
 	id            string
 	name          string
@@ -129,6 +138,7 @@ type ArenaEngine struct {
 	hostName     string
 	mode         string // pvp, boss
 	house        houseState
+	mounds       []*dirtMound
 	boss         *bossFighter
 	players      map[string]*fighter
 	playerOrder  []string
@@ -160,6 +170,11 @@ func NewArenaEngine(hostName string) *ArenaEngine {
 			x:        types.ArenaWidth - 88,
 			y:        types.ArenaHeight - 82,
 			sleeping: true,
+		},
+		mounds: []*dirtMound{
+			{id: "m1", offsetX: -105, offsetY: -22, shiny: false},
+			{id: "m2", offsetX: -55, offsetY: -92, shiny: true},
+			{id: "m3", offsetX: -155, offsetY: 28, shiny: false},
 		},
 		players: make(map[string]*fighter),
 		phase:   "warm_up",
@@ -577,25 +592,35 @@ func (e *ArenaEngine) TriggerAttack(id string) bool {
 	f.attackCD = basicAttackCD
 	f.idleCombatSec = 0
 
-	// If player is right next to the Boss Minicasa and digCD == 0, excavate a secret item!
-	if math.Hypot(f.x-e.house.x, f.y-e.house.y) <= houseRadius+48 && f.digCD <= 0 {
-		f.digCD = 10.0
-		e.house.shakeTimer = 0.7
-		e.excavatePlayerLootLocked(f)
-		if e.house.sleeping {
-			e.house.sleeping = false
-			e.mode = "boss"
-			e.spawnBossLocked()
-			e.boss.x = e.house.x - 65
-			e.boss.y = e.house.y - 35
-			e.boss.vz = 320
-			e.boss.aiState = "fight"
-			e.boss.petActive = false
-			e.boss.actionText = "THIEF AT MY HOUSE!"
-			e.boss.actionTimer = 2.2
-			e.emit("ultimate", "THIEF AT MY HOUSE!", "dragon", e.house.x, e.house.y-50, 0)
+	// If player is standing on an active dirt mound near the Minicasa and digCD == 0, excavate player-only loot!
+	for _, m := range e.mounds {
+		if m.respawnTimer > 0 {
+			continue
 		}
-		return true
+		mx := e.house.x + m.offsetX
+		my := e.house.y + m.offsetY
+		if math.Hypot(f.x-mx, f.y-my) <= 54 && f.digCD <= 0 {
+			f.digCD = 10.0
+			m.diggingTimer = 0.5
+			m.respawnTimer = 14.0
+			e.excavatePlayerLootLocked(f, m.shiny, mx, my)
+			// Noise risk: mound closest to house (m1) or 25% chance wakes the Boss!
+			if e.house.sleeping && (m.id == "m1" || e.rng.Intn(4) == 0) {
+				e.house.sleeping = false
+				e.house.shakeTimer = 0.7
+				e.mode = "boss"
+				e.spawnBossLocked()
+				e.boss.x = e.house.x - 65
+				e.boss.y = e.house.y - 35
+				e.boss.vz = 320
+				e.boss.aiState = "fight"
+				e.boss.petActive = false
+				e.boss.actionText = "THIEF IN MY YARD!"
+				e.boss.actionTimer = 2.2
+				e.emit("ultimate", "THIEF IN MY YARD!", "dragon", e.house.x, e.house.y-50, 0)
+			}
+			return true
+		}
 	}
 
 	dirX, dirY := e.aimAssistLocked(f, 480.0, 35.0)
@@ -703,26 +728,26 @@ var evolveMap = map[string]string{
 	"zorua_hisui": "zoroark_hisui",
 }
 
-func (e *ArenaEngine) excavatePlayerLootLocked(f *fighter) {
-	roll := e.rng.Intn(3)
-	switch roll {
-	case 0:
-		f.hp = min(f.maxHP, f.hp+40)
-		e.emit("pickup", "💊 +40 HP!", "grass", f.x, f.y-36, 40)
-	case 1:
+func (e *ArenaEngine) excavatePlayerLootLocked(f *fighter, isShiny bool, mx, my float64) {
+	if isShiny {
 		if next, ok := evolveMap[f.specie]; ok {
 			f.specie = next
 			f.hp = min(f.maxHP, f.hp+25)
 			f.shieldTimer = 2.5
-			e.emit("ultimate", "💎 EVOLVED!", f.element, f.x, f.y-42, 0)
-		} else {
-			f.rage = 100
-			f.shieldTimer = 3.0
-			e.emit("pickup", "💎 MAX FURY!", "electric", f.x, f.y-36, 100)
+			e.emit("ultimate", "💎 EVOLVED!", f.element, mx, my-32, 0)
+			return
 		}
-	default:
+		f.rage = 100
+		f.shieldTimer = 3.0
+		e.emit("pickup", "💎 MAX FURY!", "electric", mx, my-32, 100)
+		return
+	}
+	if e.rng.Intn(2) == 0 {
+		f.hp = min(f.maxHP, f.hp+40)
+		e.emit("pickup", "💊 +40 HP!", "grass", mx, my-32, 40)
+	} else {
 		f.rage = min(100, f.rage+55)
-		e.emit("pickup", "⚡ +FURY!", "electric", f.x, f.y-36, 55)
+		e.emit("pickup", "⚡ +FURY!", "electric", mx, my-32, 55)
 	}
 }
 
@@ -815,6 +840,19 @@ func (e *ArenaEngine) Step(dt float64) {
 	}
 	if e.house.shakeTimer > 0 {
 		e.house.shakeTimer -= dt
+	}
+	for _, m := range e.mounds {
+		if m.diggingTimer > 0 {
+			m.diggingTimer -= dt
+		}
+		if m.respawnTimer > 0 {
+			m.respawnTimer -= dt
+			if m.respawnTimer <= 0 {
+				m.respawnTimer = 0
+				// Rotate which mound is shiny when it respawns
+				m.shiny = e.rng.Intn(3) == 0
+			}
+		}
 	}
 
 	switch e.phase {
@@ -1147,10 +1185,27 @@ func (e *ArenaEngine) stepBossLocked(dt float64) {
 		return
 	}
 
-	// Handle Boss protecting pet or going to house to dig for Mushroom/Flower/Medicine
+	// Handle Boss protecting pet or going to a garden dirt mound to dig Mushroom/Flower/Medicine
 	if b.aiState == "protect_pet" || b.aiState == "go_dig" {
 		tx := e.house.x - 36
 		ty := e.house.y - 16
+		var targetMound *dirtMound
+		if b.aiState == "go_dig" {
+			bestM := 1e9
+			for _, m := range e.mounds {
+				if m.respawnTimer > 0 {
+					continue
+				}
+				mx := e.house.x + m.offsetX
+				my := e.house.y + m.offsetY
+				if d := math.Hypot(mx-b.x, my-b.y); d < bestM {
+					bestM = d
+					targetMound = m
+					tx = mx
+					ty = my
+				}
+			}
+		}
 		dx := tx - b.x
 		dy := ty - b.y
 		d := math.Hypot(dx, dy)
@@ -1164,7 +1219,12 @@ func (e *ArenaEngine) stepBossLocked(dt float64) {
 			} else {
 				b.aiState = "digging"
 				b.digTimer = 1.3
-				e.house.shakeTimer = 1.2
+				if targetMound != nil {
+					targetMound.diggingTimer = 1.3
+					targetMound.respawnTimer = 12.0
+				} else {
+					e.house.shakeTimer = 1.2
+				}
 				b.actionText = "DIGGING " + strings.ToUpper(b.digTarget) + "!"
 				b.actionTimer = 1.4
 			}
@@ -1642,6 +1702,20 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		Shaking:  e.house.shakeTimer > 0,
 	}
 
+	mounds := make([]types.MoundView, 0, len(e.mounds))
+	for _, m := range e.mounds {
+		if m.respawnTimer > 0 && m.diggingTimer <= 0 {
+			continue
+		}
+		mounds = append(mounds, types.MoundView{
+			ID:      m.id,
+			X:       e.house.x + m.offsetX,
+			Y:       e.house.y + m.offsetY,
+			Shiny:   m.shiny,
+			Digging: m.diggingTimer > 0,
+		})
+	}
+
 	return types.ArenaSnapshot{
 		Type:         "ARENA_STATE",
 		HostName:     e.hostName,
@@ -1655,6 +1729,7 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		ScreenShake:  e.screenShake,
 		MagnetActive: magnetActive,
 		House:        houseView,
+		Mounds:       mounds,
 		Boss:         bossView,
 		Players:      players,
 		Projectiles:  projs,
