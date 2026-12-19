@@ -295,6 +295,40 @@ a { color: inherit; text-decoration: none; }
 .spotlight { position: relative; overflow: hidden; }
 .spotlight:hover { border-color: rgba(250, 204, 21, 0.55); }
 
+.mini-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; max-width: 920px; margin: 0 auto 14px;
+}
+.mini-heroes, .mini-toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+.pokedex-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 28px 0 18px; }
+.pokedex-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 14px;
+}
+.poke-card {
+  background: var(--surface); border: 1.5px solid var(--border); border-radius: 18px;
+  padding: 14px 10px; text-align: center; transition: transform .18s ease, border-color .18s ease;
+}
+.poke-card:hover { transform: translateY(-4px); border-color: var(--gold); }
+.poke-card img { width: 68px; height: 68px; image-rendering: pixelated; display: block; margin: 0 auto 6px; }
+.poke-card strong { display: block; font-size: 0.92rem; }
+.poke-badge {
+  display: inline-block; margin-top: 4px; font-size: 0.7rem; font-weight: 800;
+  padding: 2px 8px; border-radius: 999px; background: var(--ghost-bg); color: var(--accent-link);
+}
+.poke-badge.starter { background: rgba(250, 204, 21, 0.2); color: var(--gold); }
+
+.setup-diagram {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 980px; margin: 0 auto;
+}
+.setup-node {
+  background: var(--surface); border: 1.5px solid var(--border); border-radius: 20px;
+  padding: 22px; text-align: center;
+}
+.setup-node .node-emoji { font-size: 2.2rem; margin-bottom: 8px; }
+.setup-node h4 { margin: 0 0 6px; }
+.setup-node p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.contact-feedback { font-weight: 800; font-size: 0.92rem; color: var(--green); min-height: 20px; }
+
 .footer { border-top: 1px solid var(--border); padding: 26px 0; color: var(--muted); font-size: 0.9rem; }
 .footer-inner { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
