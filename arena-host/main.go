@@ -134,6 +134,25 @@ func (h *HubServer) handleHouseMove(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
 
+func (h *HubServer) handleMoundMove(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		ID string  `json:"id"`
+		X  float64 `json:"x"`
+		Y  float64 `json:"y"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	h.eng.MoveMound(body.ID, body.X, body.Y)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
 func (h *HubServer) handleBossClick(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -218,6 +237,8 @@ func (h *HubServer) handleWS(w http.ResponseWriter, r *http.Request) {
 			h.eng.TriggerHouseClick()
 		case "HOUSE_MOVE":
 			h.eng.MoveHouse(msg.DX, msg.DY)
+		case "MOUND_MOVE":
+			h.eng.MoveMound(msg.PlayerID, msg.DX, msg.DY)
 		case "PING":
 			_ = client.sendJSON(map[string]any{"type": "PONG"})
 		}
@@ -381,6 +402,7 @@ func newMux(h *HubServer) *http.ServeMux {
 	mux.HandleFunc("/boss/click", h.handleBossClick)
 	mux.HandleFunc("/house/click", h.handleHouseClick)
 	mux.HandleFunc("/house/move", h.handleHouseMove)
+	mux.HandleFunc("/mound/move", h.handleMoundMove)
 	mux.HandleFunc("/ws", h.handleWS)
 	return mux
 }
