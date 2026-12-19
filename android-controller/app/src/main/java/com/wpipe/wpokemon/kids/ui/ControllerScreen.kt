@@ -1,5 +1,6 @@
 package com.wpipe.wpokemon.kids.ui
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -44,6 +46,27 @@ fun ControllerScreen(
     val hearts = me?.hearts ?: 3
     val rage = me?.rage ?: 0
     val ultReady = me?.ultReady ?: false
+    val nearMoundKind = me?.nearMoundKind ?: ""
+
+    val inf = rememberInfiniteTransition(label = "ultPulse")
+    val ultPulse by inf.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.11f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(420, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ultScale"
+    )
+    val winnerHop by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = -14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(380, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "winnerHop"
+    )
 
     // Vibrate when ultimate becomes ready
     var prevUltReady by remember { mutableStateOf(false) }
@@ -153,25 +176,38 @@ fun ControllerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    // Basic Attack Button
+                    // Dynamic Basic Attack / Excavate Button
+                    val actionBg = when (nearMoundKind) {
+                        "green" -> Color(0xFF16A34A)
+                        "red" -> Color(0xFFDC2626)
+                        "brown" -> Color(0xFFB45309)
+                        else -> Color(0xFFEA580C)
+                    }
+                    val actionIcon = if (nearMoundKind.isNotEmpty()) "⛏" else "⚔"
+                    val actionLabel = when (nearMoundKind) {
+                        "green" -> "CURAR"
+                        "red" -> "EVOL."
+                        "brown" -> "FURIA"
+                        else -> "ATACAR"
+                    }
                     Button(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAttack()
                         },
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C)),
+                        colors = ButtonDefaults.buttonColors(containerColor = actionBg),
                         modifier = Modifier
                             .size(132.dp)
                             .border(4.dp, Color(0xFFFED7AA), CircleShape)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("⚔", fontSize = 34.sp)
-                            Text("ATACAR", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            Text(actionIcon, fontSize = 34.sp)
+                            Text(actionLabel, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                         }
                     }
 
-                    // Ultimate / Rage Button
+                    // Ultimate / Rage Button (Pulses golden when 100% ready!)
                     Button(
                         onClick = {
                             if (ultReady) {
@@ -187,6 +223,7 @@ fun ControllerScreen(
                         ),
                         modifier = Modifier
                             .size(142.dp)
+                            .scale(if (ultReady) ultPulse else 1.0f)
                             .border(
                                 width = if (ultReady) 5.dp else 2.dp,
                                 color = if (ultReady) Color.White else Color(0xFF64748B),
@@ -222,15 +259,22 @@ fun ControllerScreen(
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(28.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(26.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Text("⭐⭐⭐", fontSize = 30.sp)
                         Text(
                             text = if (arenaState.winnerId == myPlayerId) "🏆 ¡GANASTE! 🏆" else "🎉 ¡BUEN COMBATE!",
                             color = Color(0xFFFACC15),
                             fontSize = 26.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
+                        if (arenaState.winnerSpecie.isNotBlank()) {
+                            SpriteAvatar(
+                                specie = arenaState.winnerSpecie,
+                                modifier = Modifier.size(64.dp).offset(y = winnerHop.dp)
+                            )
+                        }
                         if (arenaState.winnerName.isNotBlank()) {
                             Text(
                                 text = "Ganador: ${arenaState.winnerName}",
@@ -250,7 +294,7 @@ fun ControllerScreen(
                             }
                         }
                         Text(
-                            text = "Siguiente ronda en unos segundos...",
+                            text = "¡Siguiente ronda en segundos!",
                             color = Color(0xFF94A3B8),
                             fontSize = 13.sp
                         )
