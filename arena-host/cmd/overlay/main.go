@@ -93,15 +93,21 @@ type OverlayGame struct {
 	rng          *rand.Rand
 	focusGuarded bool
 	prevFocus    uintptr
-	wasClicking  bool
-	draggingHouse bool
-	dragStartX    int
-	dragStartY    int
-	houseMoved    bool
-	prevBossZ    float64
-	bossClickCh  chan struct{}
-	houseClickCh chan struct{}
-	houseMoveCh  chan [2]float64
+	wasClicking     bool
+	draggingHouse   bool
+	draggingMoundID string
+	dragStartX      int
+	dragStartY      int
+	houseMoved      bool
+	prevBossZ       float64
+	bossClickCh     chan struct{}
+	houseClickCh    chan struct{}
+	houseMoveCh     chan [2]float64
+	moundMoveCh     chan struct {
+		id string
+		x  float64
+		y  float64
+	}
 }
 
 func NewOverlayGame(w, h int) *OverlayGame {
@@ -116,6 +122,11 @@ func NewOverlayGame(w, h int) *OverlayGame {
 		bossClickCh:  make(chan struct{}, 4),
 		houseClickCh: make(chan struct{}, 4),
 		houseMoveCh:  make(chan [2]float64, 8),
+		moundMoveCh: make(chan struct {
+			id string
+			x  float64
+			y  float64
+		}, 8),
 	}
 	return g
 }
@@ -219,6 +230,8 @@ func (g *OverlayGame) startWSClient(wsURL string) {
 						_ = conn.WriteJSON(types.ClientMessage{Type: "HOUSE_CLICK"})
 					case pos := <-g.houseMoveCh:
 						_ = conn.WriteJSON(types.ClientMessage{Type: "HOUSE_MOVE", DX: pos[0], DY: pos[1]})
+					case mp := <-g.moundMoveCh:
+						_ = conn.WriteJSON(types.ClientMessage{Type: "MOUND_MOVE", PlayerID: mp.id, DX: mp.x, DY: mp.y})
 					}
 				}
 			}()
@@ -301,11 +314,12 @@ func (g *OverlayGame) Update() error {
 	g.elapsed += dt
 	g.frameCount++
 
-	// Detect left-click / drag on Boss or Minicasa even with click-through overlay
+	// Detect left-click / drag on Boss, Minicasa, or any Dirt Mound
 	cx, cy, clicking := getLeftClickPos()
 	g.mu.RLock()
 	boss := g.snap.Boss
 	house := g.snap.House
+	mounds := g.snap.Mounds
 	mode := g.snap.Mode
 	g.mu.RUnlock()
 	sx := float64(g.screenW) / types.ArenaWidth
@@ -321,7 +335,18 @@ func (g *OverlayGame) Update() error {
 				default:
 				}
 			}
-		} else if house != nil {
+		}
+		if g.draggingMoundID == "" && !g.draggingHouse {
+			for _, m := range mounds {
+				mx := m.X * sx
+				my := m.Y * sy
+				if math.Hypot(float64(cx)-mx, float64(cy)-my) <= 24.0 {
+					g.draggingMoundID = m.ID
+					break
+				}
+			}
+		}
+		if g.draggingMoundID == "" && house != nil {
 			hx := house.X * sx
 			hy := house.Y * sy
 			if math.Hypot(float64(cx)-hx, float64(cy)-hy) <= 68.0 {
@@ -331,6 +356,15 @@ func (g *OverlayGame) Update() error {
 				g.houseMoved = false
 			}
 		}
+	} else if clicking && g.draggingMoundID != "" {
+		select {
+		case g.moundMoveCh <- struct {
+			id string
+			x  float64
+			y  float64
+		}{id: g.draggingMoundID, x: float64(cx) / sx, y: float64(cy) / sy}:
+		default:
+		}
 	} else if clicking && g.draggingHouse {
 		if math.Hypot(float64(cx-g.dragStartX), float64(cy-g.dragStartY)) > 10.0 {
 			g.houseMoved = true
@@ -339,14 +373,15 @@ func (g *OverlayGame) Update() error {
 			default:
 			}
 		}
-	} else if !clicking && g.wasClicking && g.draggingHouse {
-		if !g.houseMoved {
+	} else if !clicking && g.wasClicking {
+		if g.draggingHouse && !g.houseMoved {
 			select {
 			case g.houseClickCh <- struct{}{}:
 			default:
 			}
 		}
 		g.draggingHouse = false
+		g.draggingMoundID = ""
 		g.houseMoved = false
 	}
 	g.wasClicking = clicking
@@ -436,14 +471,15 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		vector.StrokeRect(screen, m+float32(shakeX), m+float32(shakeY), float32(g.screenW)-2*m, float32(g.screenH)-2*m, 4.0, color.RGBA{239, 68, 68, 190}, true)
 	}
 
-	// 1b. Corner Minicasa + Garden Dirt Mounds
+	// 1b. Corner Minicasa ("W" emblem + wPokemon-Kids mailbox) + Color-Coded Small Dirt Mounds
 	for _, m := range snap.Mounds {
 		mx, my := g.toScreen(m.X, m.Y, sx, sy, shakeX, shakeY)
-		drawDirtMound(screen, mx, my, m.Shiny, m.Digging, g.elapsed)
+		drawDirtMound(screen, mx, my, m.Kind, m.Empty, m.Digging, g.elapsed)
 	}
 	if snap.House != nil {
 		hx, hy := g.toScreen(snap.House.X, snap.House.Y, sx, sy, shakeX, shakeY)
 		drawMinicasa(screen, hx, hy, snap.House.Sleeping, snap.House.Shaking, g.elapsed)
+		g.drawCenteredText(screen, "wPokemon-Kids", hx-44, hy+30, color.RGBA{254, 243, 199, 235})
 		if snap.House.Sleeping {
 			bobZ := float32(math.Sin(g.elapsed*3) * 5)
 			g.drawCenteredText(screen, "Zzz", hx+22, hy-48+bobZ, color.RGBA{250, 204, 21, 235})
