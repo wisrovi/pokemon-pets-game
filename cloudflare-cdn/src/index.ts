@@ -1,5 +1,6 @@
 export interface Env {
   RELEASES: R2Bucket;
+  DB?: D1Database;
 }
 
 const MIME_TYPES: Record<string, string> = {
@@ -13,26 +14,73 @@ const MIME_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
 };
 
+const TRACKED_DOWNLOADS = new Set([
+  "wpokemon-kids-controller.apk",
+  "wpokemon-kids-arena-linux-x64",
+  "wpokemon-kids-arena-win-x64.exe",
+]);
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
+function jsonResp(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+  });
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      return new Response("Method Not Allowed", { status: 405, headers: CORS_HEADERS });
     }
 
     const url = new URL(request.url);
     if (url.pathname === "/health") {
-      return new Response(JSON.stringify({ ok: true, service: "wpokemon-kids-cdn" }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
+      return jsonResp({ ok: true, service: "wpokemon-kids-cdn" });
+    }
+
+    if (url.pathname === "/stats" && request.method === "GET") {
+      if (!env.DB) return jsonResp({ ok: true, totalDownloads: 0, byFile: {} });
+      try {
+        const res = await env.DB.prepare("SELECT file_key, count FROM downloads").all<{ file_key: string; count: number }>();
+        let total = 0;
+        const byFile: Record<string, number> = {};
+        for (const row of res.results || []) {
+          byFile[row.file_key] = row.count;
+          total += row.count;
+        }
+        return jsonResp({ ok: true, totalDownloads: total, byFile });
+      } catch {
+        return jsonResp({ ok: true, totalDownloads: 0, byFile: {} });
+      }
+    }
+
+    if (url.pathname === "/contact" && request.method === "POST") {
+      if (!env.DB) return jsonResp({ ok: false, error: "DB unavailable" }, 503);
+      try {
+        const body = (await request.json()) as { name?: string; subject?: string; message?: string };
+        const name = (body.name || "").trim().slice(0, 80);
+        const subject = (body.subject || "").trim().slice(0, 120);
+        const message = (body.message || "").trim().slice(0, 1500);
+        if (!name || !subject || !message) {
+          return jsonResp({ ok: false, error: "Missing fields" }, 400);
+        }
+        const info = await env.DB.prepare("INSERT INTO contacts (name, subject, message) VALUES (?, ?, ?)")
+          .bind(name, subject, message)
+          .run();
+        return jsonResp({ ok: true, id: info.meta?.last_row_id ?? null });
+      } catch {
+        return jsonResp({ ok: false, error: "Invalid request" }, 400);
+      }
+    }
+
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response("Method Not Allowed", { status: 405, headers: CORS_HEADERS });
     }
 
     let key = url.pathname.replace(/^\/+/, "");
@@ -45,10 +93,18 @@ export default {
 
     const obj = await env.RELEASES.get(key);
     if (!obj) {
-      return new Response(JSON.stringify({ ok: false, error: "File not found", key }), {
-        status: 404,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
+      return jsonResp({ ok: false, error: "File not found", key }, 404);
+    }
+
+    if (request.method === "GET" && TRACKED_DOWNLOADS.has(key) && env.DB) {
+      ctx.waitUntil(
+        env.DB.prepare(
+          "INSERT INTO downloads (file_key, count) VALUES (?, 1) ON CONFLICT(file_key) DO UPDATE SET count = count + 1, updated_at = datetime('now')"
+        )
+          .bind(key)
+          .run()
+          .catch(() => {})
+      );
     }
 
     const ext = key.split(".").pop()?.toLowerCase() ?? "";
