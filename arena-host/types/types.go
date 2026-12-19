@@ -9,9 +9,9 @@ const (
 	WebSocketPort = 47851
 )
 
-// ClientMessage is sent from an Android controller to the Arena Host over WebSocket.
+// ClientMessage is sent from an Android controller or Overlay to the Arena Host over WebSocket.
 type ClientMessage struct {
-	Type       string  `json:"type"` // JOIN_ARENA, INPUT_MOVE, INPUT_ATTACK, INPUT_ULTIMATE, LEAVE_ARENA, PING
+	Type       string  `json:"type"` // JOIN_ARENA, INPUT_MOVE, INPUT_ATTACK, INPUT_ULTIMATE, LEAVE_ARENA, BOSS_CLICK, PING
 	ClientType string  `json:"clientType,omitempty"`
 	PlayerID   string  `json:"playerId"`
 	PlayerName string  `json:"playerName,omitempty"`
@@ -79,10 +79,27 @@ type ArenaEvent struct {
 	Value   int     `json:"value,omitempty"`
 }
 
+type BossView struct {
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	Specie     string  `json:"specie"`
+	Element    string  `json:"element"`
+	X          float64 `json:"x"`
+	Y          float64 `json:"y"`
+	Z          float64 `json:"z"`
+	FacingX    float64 `json:"facingX"`
+	FacingY    float64 `json:"facingY"`
+	HP         int     `json:"hp"`
+	MaxHP      int     `json:"maxHp"`
+	HitFlash   bool    `json:"hitFlash"`
+	ActionText string  `json:"actionText,omitempty"`
+}
+
 // ArenaSnapshot is broadcast from the Host to the Overlay and Android controllers.
 type ArenaSnapshot struct {
 	Type          string           `json:"type"` // ARENA_STATE
 	HostName      string           `json:"hostName"`
+	Mode          string           `json:"mode"`  // pvp, boss
 	Phase         string           `json:"phase"` // warm_up, countdown, fighting, ended
 	TimeLeftSec   int              `json:"timeLeftSec"`
 	CountdownSec  int              `json:"countdownSec"`
@@ -91,6 +108,7 @@ type ArenaSnapshot struct {
 	WinnerSpecie  string           `json:"winnerSpecie,omitempty"`
 	ScreenShake   float64          `json:"screenShake"`
 	MagnetActive  bool             `json:"magnetActive"`
+	Boss          *BossView        `json:"boss,omitempty"`
 	Players       []PlayerView     `json:"players"`
 	Projectiles   []ProjectileView `json:"projectiles"`
 	Pickups       []PickupView     `json:"pickups"`
