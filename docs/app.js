@@ -194,18 +194,29 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
   });
 });
 
-// 4. Playable HTML5 Mini-Arena v3 (Allies, 2P Keyboard, Boss Click/Wake, Draggable Minicasa, Web Audio SFX)
+// 4. Playable HTML5 Mini-Arena v3 (Modern 2D Engine: Lighting, Particles, Shockwaves, Living Minicasa, Touch & HUD)
 (function initMiniArena() {
   const canvas = document.getElementById("miniArenaCanvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const statusEl = document.getElementById("miniStatus");
+  const attackBtn = document.getElementById("miniAttackBtn");
   const superBtn = document.getElementById("miniSuperBtn");
   const soundBtn = document.getElementById("miniSoundBtn");
   const modeBtn = document.getElementById("miniModeBtn");
   const p2Btn = document.getElementById("mini2PBtn");
   const addAllyBtn = document.getElementById("miniAddAllyBtn");
   const wakeBossBtn = document.getElementById("miniBossBtn");
+  const trainerInput = document.getElementById("miniTrainerName");
+  const shareBtn = document.getElementById("miniShareBtn");
+
+  if (trainerInput) {
+    const savedName = localStorage.getItem("wpk_trainer_name");
+    if (savedName) trainerInput.value = savedName;
+    trainerInput.addEventListener("input", () => {
+      localStorage.setItem("wpk_trainer_name", trainerInput.value.trim().slice(0, 16));
+    });
+  }
 
   const spriteImgs = {};
   ["pikachu", "raichu", "charmander", "charmeleon", "charizard", "squirtle", "blastoise", "bulbasaur", "venusaur", "eevee", "sylveon", "riolu", "lucario", "gastly", "gengar"].forEach((n) => {
@@ -214,12 +225,30 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     spriteImgs[n] = im;
   });
 
-  const house = { x: 760, y: 340, sleeping: true };
+  const HERO_COLORS = {
+    pikachu: "#facc15", raichu: "#f59e0b",
+    charmander: "#fb923c", charmeleon: "#f97316", charizard: "#ef4444",
+    squirtle: "#38bdf8", blastoise: "#0ea5e9",
+    bulbasaur: "#4ade80", venusaur: "#22c55e",
+    eevee: "#f472b6", sylveon: "#ec4899",
+    riolu: "#60a5fa", lucario: "#818cf8",
+    gastly: "#c084fc", gengar: "#a855f7"
+  };
+
+  // Deterministic meadow details (pebbles & grass tufts)
+  const groundDetails = Array.from({ length: 48 }, (_, i) => ({
+    x: ((i * 197 + 43) % (canvas.width - 60)) + 30,
+    y: ((i * 131 + 59) % (canvas.height - 60)) + 30,
+    r: 1.5 + (i % 3),
+    type: i % 3 === 0 ? "tuft" : "pebble"
+  }));
+
+  const house = { x: 750, y: 325, sleeping: true };
   const moundOffsets = [
-    { ox: -110, oy: -15, col: "#a16207", lbl: "FURY", kind: "brown" },
-    { ox: -65, oy: -75, col: "#22c55e", lbl: "HEAL", kind: "green" },
-    { ox: -145, oy: 40, col: "#ef4444", lbl: "EVOL", kind: "red" },
-    { ox: -50, oy: 55, col: "#a855f7", lbl: "BOSS", kind: "boss_evo" }
+    { ox: -120, oy: -18, col: "#d97706", glow: "rgba(217,119,6,0.45)", kind: "brown" },
+    { ox: -72, oy: -82, col: "#22c55e", glow: "rgba(34,197,94,0.45)", kind: "green" },
+    { ox: -158, oy: 42, col: "#ef4444", glow: "rgba(239,68,68,0.5)", kind: "red" },
+    { ox: -52, oy: 60, col: "#a855f7", glow: "rgba(168,85,247,0.45)", kind: "boss_evo" }
   ];
   function getMounds() {
     return moundOffsets.map((m) => ({ ...m, x: house.x + m.ox, y: house.y + m.oy }));
@@ -227,18 +256,53 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
 
   let selectedStarterHero = "pikachu";
   let twoPlayer = false;
-  let player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: "pikachu" };
-  let player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: "charmander" };
+  let player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: "pikachu", moving: false };
+  let player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: "charmander", moving: false };
   let allies = [];
-  let bot = { x: 340, y: 120, hp: 100, specie: "squirtle", cd: 0, t: 0 };
-  let boss = { active: false, x: 710, y: 300, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", base: "charmander", jumpY: 0 };
+  let bot = { x: 340, y: 120, fx: -1, hp: 100, specie: "squirtle", cd: 0, t: 0 };
+  let boss = { active: false, x: 710, y: 300, fx: -1, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", evo: "charizard", jumpY: 0 };
   let projs = [];
+  let particles = [];
+  let shockwaves = [];
+  let floatingTexts = [];
+  let smokePuffs = [];
   const keys = {};
   let arenaActive = false;
   let draggingHouse = false;
   let dragMoved = false;
   let bossStartMs = 0;
+  let lastWinText = "";
   let tourStep = 1; // 1: Dig Red Mound, 2: Wake Minicasa, 3: Defeat Boss, 0: Done
+  let frame = 0;
+  let shake = 0;
+
+  function drawRoundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(x, y, w, h, r);
+    } else {
+      ctx.rect(x, y, w, h);
+    }
+  }
+
+  function spawnParticles(x, y, col, count = 12, speed = 3.2) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const sp = (0.4 + Math.random() * 0.8) * speed;
+      particles.push({
+        x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+        r: 2 + Math.random() * 3, col, life: 22 + Math.random() * 14, maxLife: 36
+      });
+    }
+  }
+
+  function spawnShockwave(x, y, col, maxR = 64) {
+    shockwaves.push({ x, y, r: 8, maxR, col, alpha: 0.9 });
+  }
+
+  function spawnText(x, y, text, col = "#facc15") {
+    floatingTexts.push({ x, y, text, col, life: 42, maxLife: 42 });
+  }
 
   function setStatus(en, es) {
     if (statusEl) statusEl.textContent = currentLang === "en" ? en : es;
@@ -258,23 +322,31 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     ].filter((c) => !used.has(c.base) && !used.has(c.evo));
     const pick = pool[Math.floor(Math.random() * Math.max(1, pool.length))] || { base: "gastly", mid: "gastly", evo: "gengar" };
     const hp = 450 + allies.length * 180 + (twoPlayer ? 180 : 0);
-    boss = { active: true, x: house.x - 70, y: house.y - 30, hp, maxHp: hp, scale: 1, specie: pick.mid, evo: pick.evo, jumpY: 0 };
+    boss = { active: true, x: house.x - 75, y: house.y - 30, fx: -1, hp, maxHp: hp, scale: 1, specie: pick.mid, evo: pick.evo, jumpY: 26 };
+    shake = 8;
+    spawnShockwave(house.x, house.y, "#ef4444", 88);
+    spawnParticles(house.x, house.y, "#facc15", 20, 4);
+    spawnText(house.x, house.y - 55, `👹 ${pick.mid.toUpperCase()}!`, "#f87171");
     playSfx("evolve");
     setStatus(`👹 ${pick.mid.toUpperCase()} Boss woke up!`, `👹 ¡Despertó el Boss ${pick.mid.toUpperCase()}!`);
   }
 
   function resetArena() {
-    house.x = 760;
-    house.y = 340;
+    house.x = 750;
+    house.y = 325;
     house.sleeping = true;
-    player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero };
-    player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero === "charmander" ? "squirtle" : "charmander" };
+    player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero, moving: false };
+    player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero === "charmander" ? "squirtle" : "charmander", moving: false };
     allies = [];
-    bot = { x: 340, y: 120, hp: 100, specie: selectedStarterHero === "squirtle" ? "charmander" : "squirtle", cd: 0, t: 0 };
-    boss = { active: false, x: 710, y: 300, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", evo: "charizard", jumpY: 0 };
+    bot = { x: 340, y: 120, fx: -1, hp: 100, specie: selectedStarterHero === "squirtle" ? "charmander" : "squirtle", cd: 0, t: 0 };
+    boss = { active: false, x: 710, y: 300, fx: -1, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", evo: "charizard", jumpY: 0 };
     projs = [];
+    particles = [];
+    shockwaves = [];
+    floatingTexts = [];
     if (superBtn) superBtn.disabled = true;
-    setStatus("Tip: Add allies, wake the Boss, or use Arrow keys!", "Tip: ¡Añade aliados, invoca al Boss o usa las Flechas!");
+    if (shareBtn) shareBtn.hidden = true;
+    setStatus("Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!", "Tip: ¡Ve al Montículo Rojo y Excava, o dispara a la Minicasa!");
   }
 
   document.querySelectorAll("#miniHeroPicker .tab-btn").forEach((b) => {
@@ -283,6 +355,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       b.classList.add("active");
       selectedStarterHero = b.getAttribute("data-hero") || "pikachu";
       player.specie = selectedStarterHero;
+      spawnParticles(player.x, player.y, HERO_COLORS[selectedStarterHero] || "#facc15", 10, 2.5);
     });
   });
 
@@ -291,13 +364,11 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       setStatus("Max 5 allies active!", "¡Máximo 5 aliados activos!");
       return;
     }
-    allies.push({
-      x: 140 + Math.random() * 140,
-      y: 90 + Math.random() * 250,
-      specie: selectedStarterHero,
-      t: Math.random() * 6,
-      cd: 20
-    });
+    const ax = 130 + Math.random() * 140;
+    const ay = 95 + Math.random() * 240;
+    allies.push({ x: ax, y: ay, fx: 1, specie: selectedStarterHero, t: Math.random() * 6, cd: 20 });
+    spawnShockwave(ax, ay, "#22c55e", 42);
+    spawnParticles(ax, ay, "#4ade80", 12, 2.6);
     playSfx("dig");
     setStatus(`➕ Added ${selectedStarterHero.toUpperCase()} ally (${allies.length}/5)!`, `➕ ¡Aliado ${selectedStarterHero.toUpperCase()} añadido (${allies.length}/5)!`);
   });
@@ -324,80 +395,126 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     modeBtn.textContent = botEnabled ? "🤖 Bot: ON" : "🤖 Bot: OFF";
   });
 
+  shareBtn?.addEventListener("click", async () => {
+    const shareMsg = lastWinText || (currentLang === "en"
+      ? "🏆 Try beating the Boss in wPokemon Kids Arena! https://wpokemon-kids.wisrovi.dev/#playable-arena"
+      : "🏆 ¡Intenta vencer al Boss en wPokemon Kids Arena! https://wpokemon-kids.wisrovi.dev/#playable-arena");
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "wPokemon Kids Arena", text: shareMsg, url: "https://wpokemon-kids.wisrovi.dev/#playable-arena" });
+        return;
+      } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(shareMsg);
+      setStatus("📋 Challenge copied! Send it to your friends!", "📋 ¡Reto copiado! ¡Envíaselo a tus amigos!");
+    } catch {}
+  });
+
+  function nearestMound(actor) {
+    for (const m of getMounds()) {
+      if (m.kind !== "boss_evo" && Math.hypot(actor.x - m.x, actor.y - m.y) < 42) return m;
+    }
+    return null;
+  }
+
   function doActionFor(actor, isSuper = false, isMainP1 = true) {
     if (isSuper && actor.rage < 100) return;
     if (!isSuper) {
-      for (const m of getMounds()) {
-        if (m.kind !== "boss_evo" && Math.hypot(actor.x - m.x, actor.y - m.y) < 40) {
-          if (m.kind === "red") {
-            const chain = STARTER_CHAINS[actor.specie] || STARTER_CHAINS[selectedStarterHero] || ["pikachu", "raichu"];
-            actor.specie = chain[chain.length - 1];
-            if (tourStep === 1) tourStep = 2;
-            playSfx("evolve");
-            setStatus(`💎 EVOLVED into ${actor.specie.toUpperCase()}!`, `💎 ¡EVOLUCIONÓ a ${actor.specie.toUpperCase()}!`);
-          } else if (m.kind === "green") {
-            actor.hp = Math.min(100, actor.hp + 40);
-            playSfx("dig");
-            setStatus("💊 +40 HP Healed!", "💊 ¡+40 HP Curados!");
-          } else {
-            actor.rage = Math.min(100, actor.rage + 55);
-            playSfx("dig");
-            setStatus("⚡ +55% Fury Charged!", "⚡ ¡+55% de Furia!");
-          }
-          if (isMainP1 && superBtn) superBtn.disabled = actor.rage < 100;
-          return;
+      const m = nearestMound(actor);
+      if (m) {
+        if (m.kind === "red") {
+          const chain = STARTER_CHAINS[actor.specie] || STARTER_CHAINS[selectedStarterHero] || ["pikachu", "raichu"];
+          actor.specie = chain[chain.length - 1];
+          if (tourStep === 1) tourStep = 2;
+          shake = 6;
+          spawnShockwave(actor.x, actor.y, "#ef4444", 72);
+          spawnParticles(actor.x, actor.y, "#facc15", 20, 4);
+          spawnText(actor.x, actor.y - 42, `💎 ${actor.specie.toUpperCase()}!`, "#f87171");
+          playSfx("evolve");
+          setStatus(`💎 EVOLVED into ${actor.specie.toUpperCase()}!`, `💎 ¡EVOLUCIONÓ a ${actor.specie.toUpperCase()}!`);
+        } else if (m.kind === "green") {
+          actor.hp = Math.min(100, actor.hp + 40);
+          spawnParticles(actor.x, actor.y, "#22c55e", 14, 3);
+          spawnText(actor.x, actor.y - 40, "+40 HP", "#4ade80");
+          playSfx("dig");
+          setStatus("💊 +40 HP Healed!", "💊 ¡+40 HP Curados!");
+        } else {
+          actor.rage = Math.min(100, actor.rage + 55);
+          spawnParticles(actor.x, actor.y, "#f59e0b", 14, 3);
+          spawnText(actor.x, actor.y - 40, "+55% FURY", "#fbbf24");
+          playSfx("dig");
+          setStatus("⚡ +55% Fury Charged!", "⚡ ¡+55% de Furia!");
         }
+        if (isMainP1 && superBtn) superBtn.disabled = actor.rage < 100;
+        return;
       }
     } else {
       actor.rage = 0;
       if (isMainP1 && superBtn) superBtn.disabled = true;
+      shake = 7;
+      spawnShockwave(actor.x, actor.y, "#facc15", 78);
     }
     playSfx(isSuper ? "super" : "shoot");
+    const col = isSuper ? "#facc15" : (HERO_COLORS[actor.specie] || (isMainP1 ? "#38bdf8" : "#22c55e"));
     projs.push({
       owner: isMainP1 ? "p" : "p2",
       x: actor.x + actor.fx * 24,
       y: actor.y + actor.fy * 24,
-      vx: actor.fx * (isSuper ? 9 : 7),
-      vy: actor.fy * (isSuper ? 9 : 7),
-      r: isSuper ? 16 : 8,
+      vx: actor.fx * (isSuper ? 9.5 : 7.5),
+      vy: actor.fy * (isSuper ? 9.5 : 7.5),
+      r: isSuper ? 14 : 7,
       dmg: isSuper ? 85 : 30,
-      col: isSuper ? "#facc15" : isMainP1 ? "#38bdf8" : "#22c55e"
+      col,
+      isSuper
     });
   }
 
-  // Canvas mouse interactions: focus, drag Minicasa, click Minicasa/Boss
-  function canvasCoords(e) {
+  function canvasCoords(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
     return {
-      x: ((e.clientX - r.left) / r.width) * canvas.width,
-      y: ((e.clientY - r.top) / r.height) * canvas.height
+      x: ((clientX - r.left) / r.width) * canvas.width,
+      y: ((clientY - r.top) / r.height) * canvas.height
     };
   }
-  canvas.addEventListener("mousedown", (e) => {
+  function onPointerDown(clientX, clientY) {
     arenaActive = true;
     canvas.focus();
-    const pos = canvasCoords(e);
-    if (Math.hypot(pos.x - house.x, pos.y - house.y) < 46) {
+    const pos = canvasCoords(clientX, clientY);
+    if (Math.hypot(pos.x - house.x, pos.y - house.y) < 52) {
       draggingHouse = true;
       dragMoved = false;
-    } else if (boss.active && Math.hypot(pos.x - boss.x, pos.y - boss.y) < 48 * boss.scale) {
-      boss.jumpY = 38;
+    } else if (boss.active && Math.hypot(pos.x - boss.x, pos.y - boss.y) < 52 * boss.scale) {
+      boss.jumpY = 44;
+      shake = 5;
+      spawnShockwave(boss.x, boss.y, "#a855f7", 68);
       playSfx("super");
     }
-  });
-  window.addEventListener("mousemove", (e) => {
+  }
+  function onPointerMove(clientX, clientY) {
     if (!draggingHouse) return;
-    const pos = canvasCoords(e);
-    house.x = Math.max(170, Math.min(820, pos.x));
-    house.y = Math.max(95, Math.min(365, pos.y));
+    const pos = canvasCoords(clientX, clientY);
+    house.x = Math.max(195, Math.min(815, pos.x));
+    house.y = Math.max(105, Math.min(355, pos.y));
     dragMoved = true;
-  });
-  window.addEventListener("mouseup", () => {
+  }
+  function onPointerUp() {
     if (draggingHouse && !dragMoved && house.sleeping) {
       wakeBossNow();
     }
     draggingHouse = false;
-  });
+  }
+
+  canvas.addEventListener("mousedown", (e) => onPointerDown(e.clientX, e.clientY));
+  window.addEventListener("mousemove", (e) => onPointerMove(e.clientX, e.clientY));
+  window.addEventListener("mouseup", onPointerUp);
+  canvas.addEventListener("touchstart", (e) => {
+    if (e.touches[0]) { e.preventDefault(); onPointerDown(e.touches[0].clientX, e.touches[0].clientY); }
+  }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => {
+    if (draggingHouse && e.touches[0]) { e.preventDefault(); onPointerMove(e.touches[0].clientX, e.touches[0].clientY); }
+  }, { passive: false });
+  window.addEventListener("touchend", onPointerUp);
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
@@ -422,7 +539,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
   });
   window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 
-  document.querySelectorAll(".pad-btn").forEach((b) => {
+  document.querySelectorAll(".pad-btn[data-dir]").forEach((b) => {
     const dir = b.getAttribute("data-dir");
     const on = () => { arenaActive = true; keys["pad_" + dir] = true; };
     const off = () => { keys["pad_" + dir] = false; };
@@ -433,22 +550,206 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     b.addEventListener("touchend", off);
   });
 
-  document.getElementById("miniAttackBtn")?.addEventListener("click", () => { arenaActive = true; doActionFor(player, false, true); });
+  attackBtn?.addEventListener("click", () => { arenaActive = true; doActionFor(player, false, true); });
   superBtn?.addEventListener("click", () => doActionFor(player, true, true));
   document.getElementById("miniResetBtn")?.addEventListener("click", resetArena);
 
+  function drawMinicasa() {
+    const hx = house.x, hy = house.y;
+    // Soft ground shadow
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath();
+    ctx.ellipse(hx, hy + 26, 48, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chimney + smoke when sleeping
+    ctx.fillStyle = "#991b1b";
+    drawRoundRect(hx + 16, hy - 54, 12, 24, 3);
+    ctx.fill();
+    if (house.sleeping && frame % 16 === 0) {
+      smokePuffs.push({ x: hx + 22, y: hy - 58, r: 4, alpha: 0.75 });
+    }
+    smokePuffs = smokePuffs.filter((s) => {
+      s.y -= 0.7;
+      s.x += Math.sin(frame * 0.05 + s.y * 0.1) * 0.25;
+      s.r += 0.12;
+      s.alpha -= 0.012;
+      if (s.alpha <= 0) return false;
+      ctx.fillStyle = `rgba(203, 213, 225, ${s.alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      return true;
+    });
+
+    // House body
+    const wallGrad = ctx.createLinearGradient(hx - 38, hy - 20, hx + 38, hy + 24);
+    wallGrad.addColorStop(0, "#fef3c7");
+    wallGrad.addColorStop(1, "#fde68a");
+    ctx.fillStyle = wallGrad;
+    drawRoundRect(hx - 38, hy - 20, 76, 44, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Door
+    ctx.fillStyle = "#78350f";
+    drawRoundRect(hx - 9, hy - 1, 18, 25, 4);
+    ctx.fill();
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(hx + 4, hy + 12, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Windows (warm glow when awake, cool night blue when sleeping)
+    ctx.fillStyle = house.sleeping ? "#1e3a8a" : "#fde047";
+    drawRoundRect(hx - 30, hy - 6, 14, 14, 3);
+    ctx.fill();
+    drawRoundRect(hx + 16, hy - 6, 14, 14, 3);
+    ctx.fill();
+
+    // Roof with eaves
+    ctx.beginPath();
+    ctx.moveTo(hx - 48, hy - 18);
+    ctx.lineTo(hx, hy - 56);
+    ctx.lineTo(hx + 48, hy - 18);
+    ctx.closePath();
+    const roofGrad = ctx.createLinearGradient(hx, hy - 56, hx, hy - 18);
+    roofGrad.addColorStop(0, "#ef4444");
+    roofGrad.addColorStop(1, "#991b1b");
+    ctx.fillStyle = roofGrad;
+    ctx.fill();
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Golden W emblem
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(hx, hy - 31, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#facc15";
+    ctx.font = "900 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("W", hx, hy - 27);
+
+    // Mailbox plaque
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(hx + 46, hy + 10, 3, 15);
+    ctx.fillStyle = "#0f172a";
+    drawRoundRect(hx + 34, hy + 1, 28, 12, 3);
+    ctx.fill();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 7px sans-serif";
+    ctx.fillText("wKids", hx + 48, hy + 9.5);
+    ctx.textAlign = "left";
+
+    if (house.sleeping) {
+      const floatZ = Math.sin(frame * 0.08) * 4;
+      ctx.fillStyle = "#93c5fd";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText("Zzz", hx + 28, hy - 58 + floatZ);
+    }
+  }
+
+  function drawMound(m, isNear) {
+    // Elemental glow aura
+    const aura = ctx.createRadialGradient(m.x, m.y, 2, m.x, m.y, 24);
+    aura.addColorStop(0, m.glow);
+    aura.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dirt mound 3D base
+    ctx.fillStyle = "#3f2212";
+    ctx.beginPath();
+    ctx.ellipse(m.x, m.y + 4, 17, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#6b3e26";
+    ctx.beginPath();
+    ctx.ellipse(m.x, m.y + 1, 13, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Elemental gem crystal in center
+    ctx.fillStyle = m.col;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y - 2 + Math.sin(frame * 0.1 + m.x) * 1.5, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = isNear ? 2 : 1;
+    ctx.stroke();
+
+    if (isNear) {
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(m.x, m.y + 2, 22, 13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function drawSpriteEntity(img, x, y, size, fx, bobPhase = 0) {
+    ctx.fillStyle = "rgba(0,0,0,0.42)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + size * 0.42, size * 0.36, size * 0.13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!img?.complete) return;
+    const bob = Math.sin(bobPhase) * 2.5;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    if (fx < 0) ctx.scale(-1, 1);
+    ctx.drawImage(img, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+
+  function drawBar(x, y, w, h, pct, col) {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    drawRoundRect(x, y, w, h, h / 2);
+    ctx.fill();
+    if (pct > 0) {
+      ctx.fillStyle = col;
+      drawRoundRect(x, y, Math.max(h, w * pct), h, h / 2);
+      ctx.fill();
+    }
+  }
+
   function loop() {
+    frame++;
     let dx = 0, dy = 0;
     if (keys["a"] || keys["pad_left"] || (!twoPlayer && keys["arrowleft"])) dx -= 1;
     if (keys["d"] || keys["pad_right"] || (!twoPlayer && keys["arrowright"])) dx += 1;
     if (keys["w"] || keys["pad_up"] || (!twoPlayer && keys["arrowup"])) dy -= 1;
     if (keys["s"] || keys["pad_down"] || (!twoPlayer && keys["arrowdown"])) dy += 1;
-    if (dx !== 0 || dy !== 0) {
+    player.moving = dx !== 0 || dy !== 0;
+    if (player.moving) {
       const m = Math.hypot(dx, dy);
       player.fx = dx / m;
       player.fy = dy / m;
-      player.x = Math.max(30, Math.min(850, player.x + player.fx * 4.2));
-      player.y = Math.max(30, Math.min(400, player.y + player.fy * 4.2));
+      player.x = Math.max(32, Math.min(848, player.x + player.fx * 4.2));
+      player.y = Math.max(46, Math.min(398, player.y + player.fy * 4.2));
+    }
+
+    if (attackBtn) {
+      const nm = nearestMound(player);
+      if (nm) {
+        attackBtn.textContent = nm.kind === "red"
+          ? (currentLang === "en" ? "⛏ Evolve!" : "⛏ ¡Evolucionar!")
+          : nm.kind === "green"
+            ? (currentLang === "en" ? "⛏ Heal!" : "⛏ ¡Curar!")
+            : (currentLang === "en" ? "⛏ Fury!" : "⛏ ¡Furia!");
+      } else {
+        attackBtn.textContent = currentLang === "en" ? "⚔️ Attack" : "⚔️ Atacar";
+      }
     }
 
     if (twoPlayer) {
@@ -457,89 +758,111 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       if (keys["arrowright"]) dx2 += 1;
       if (keys["arrowup"]) dy2 -= 1;
       if (keys["arrowdown"]) dy2 += 1;
-      if (dx2 !== 0 || dy2 !== 0) {
+      player2.moving = dx2 !== 0 || dy2 !== 0;
+      if (player2.moving) {
         const m2 = Math.hypot(dx2, dy2);
         player2.fx = dx2 / m2;
         player2.fy = dy2 / m2;
-        player2.x = Math.max(30, Math.min(850, player2.x + player2.fx * 4.2));
-        player2.y = Math.max(30, Math.min(400, player2.y + player2.fy * 4.2));
+        player2.x = Math.max(32, Math.min(848, player2.x + player2.fx * 4.2));
+        player2.y = Math.max(46, Math.min(398, player2.y + player2.fy * 4.2));
       }
     }
 
-    // Allies AI attacking Boss or Bot
     for (const al of allies) {
       al.t += 0.04;
       const tx = boss.active ? boss.x : bot.x;
       const ty = boss.active ? boss.y : bot.y;
-      al.x = Math.max(36, Math.min(840, al.x + Math.cos(al.t) * 1.8));
-      al.y = Math.max(36, Math.min(395, al.y + Math.sin(al.t * 1.2) * 1.5));
+      const vx = Math.cos(al.t) * 1.8;
+      al.fx = tx >= al.x ? 1 : -1;
+      al.x = Math.max(36, Math.min(840, al.x + vx));
+      al.y = Math.max(48, Math.min(395, al.y + Math.sin(al.t * 1.2) * 1.5));
       al.cd--;
       if (al.cd <= 0 && (boss.active || botEnabled)) {
         al.cd = 45;
         const ax = tx - al.x, ay = ty - al.y, ad = Math.hypot(ax, ay) || 1;
-        projs.push({ owner: "p", x: al.x, y: al.y, vx: (ax / ad) * 6.5, vy: (ay / ad) * 6.5, r: 7, dmg: 18, col: "#22c55e" });
+        projs.push({ owner: "p", x: al.x, y: al.y, vx: (ax / ad) * 6.8, vy: (ay / ad) * 6.8, r: 6.5, dmg: 18, col: "#22c55e" });
       }
     }
 
-    // Rival Bot update
     if (botEnabled && bot.hp > 0) {
       bot.t += 0.03;
       const targetX = boss.active ? boss.x : player.x;
       const targetY = boss.active ? boss.y : player.y;
+      bot.fx = targetX >= bot.x ? 1 : -1;
       bot.x = Math.max(40, Math.min(820, bot.x + Math.cos(bot.t) * 1.4));
-      bot.y = Math.max(40, Math.min(390, bot.y + Math.sin(bot.t * 1.3) * 1.2));
+      bot.y = Math.max(52, Math.min(390, bot.y + Math.sin(bot.t * 1.3) * 1.2));
       bot.cd--;
       if (bot.cd <= 0) {
         bot.cd = 65;
         const bx = targetX - bot.x, by = targetY - bot.y, bd = Math.hypot(bx, by) || 1;
-        projs.push({ owner: "bot", x: bot.x, y: bot.y, vx: (bx / bd) * 5.5, vy: (by / bd) * 5.5, r: 7, dmg: 12, col: "#f97316" });
+        projs.push({ owner: "bot", x: bot.x, y: bot.y, vx: (bx / bd) * 5.6, vy: (by / bd) * 5.6, r: 6.5, dmg: 12, col: "#f97316" });
       }
     }
 
-    ctx.fillStyle = "#080e1d";
+    ctx.save();
+    if (shake > 0.2) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      shake *= 0.85;
+    } else {
+      shake = 0;
+    }
+
+    // Modern radial meadow background
+    const bgGrad = ctx.createRadialGradient(canvas.width * 0.45, canvas.height * 0.45, 40, canvas.width * 0.5, canvas.height * 0.5, 560);
+    bgGrad.addColorStop(0, "#102138");
+    bgGrad.addColorStop(0.6, "#091324");
+    bgGrad.addColorStop(1, "#040812");
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "rgba(30, 41, 59, 0.45)";
-    ctx.fillRect(28, 28, 300, 200);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
-    ctx.fillRect(290, 396, 300, 26);
 
+    // Subtle ground pebbles & grass tufts
+    for (const d of groundDetails) {
+      if (d.type === "tuft") {
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.16)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(d.x - 3, d.y + 3);
+        ctx.lineTo(d.x, d.y - 3);
+        ctx.lineTo(d.x + 3, d.y + 3);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "rgba(148, 163, 184, 0.12)";
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Draw 4 textured mounds
+    const nearM = nearestMound(player);
     for (const m of getMounds()) {
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y, 13, 8, 0, 0, Math.PI * 2);
-      ctx.fillStyle = m.col;
-      ctx.fill();
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = "#e2e8f0";
-      ctx.font = "bold 10px sans-serif";
-      ctx.fillText(m.lbl, m.x - 14, m.y + 18);
+      drawMound(m, nearM?.kind === m.kind);
     }
 
-    ctx.fillStyle = "#fef3c7";
-    ctx.fillRect(house.x - 36, house.y - 20, 72, 42);
-    ctx.beginPath();
-    ctx.moveTo(house.x - 44, house.y - 20);
-    ctx.lineTo(house.x, house.y - 52);
-    ctx.lineTo(house.x + 44, house.y - 20);
-    ctx.fillStyle = "#dc2626";
-    ctx.fill();
-    ctx.fillStyle = "#facc15";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("W", house.x - 6, house.y - 26);
-    if (house.sleeping) {
-      ctx.fillStyle = "#93c5fd";
-      ctx.fillText("Zzz", house.x - 10, house.y - 58);
-    }
+    // Draw living Minicasa
+    drawMinicasa();
 
+    // Projectiles with glow & particle trail
     projs = projs.filter((p) => {
       p.x += p.vx;
       p.y += p.vy;
+      if (frame % 2 === 0) {
+        particles.push({ x: p.x, y: p.y, vx: -p.vx * 0.12, vy: -p.vy * 0.12, r: p.r * 0.55, col: p.col, life: 11, maxLife: 11 });
+      }
+      ctx.save();
+      ctx.shadowColor = p.col;
+      ctx.shadowBlur = p.isSuper ? 18 : 10;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fillStyle = p.col;
       ctx.fill();
-      if ((p.owner === "p" || p.owner === "p2") && house.sleeping && Math.hypot(p.x - house.x, p.y - house.y) < 42) {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if ((p.owner === "p" || p.owner === "p2") && house.sleeping && Math.hypot(p.x - house.x, p.y - house.y) < 46) {
         wakeBossNow();
         return false;
       }
@@ -547,14 +870,20 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
         bot.hp = Math.max(0, bot.hp - p.dmg);
         player.rage = Math.min(100, player.rage + 25);
         if (superBtn) superBtn.disabled = player.rage < 100;
+        spawnParticles(bot.x, bot.y, p.col, 10, 3);
+        spawnText(bot.x, bot.y - 32, `-${p.dmg}`, p.col);
         if (bot.hp <= 0) {
+          spawnShockwave(bot.x, bot.y, "#f97316", 54);
           setStatus("⭐⭐⭐ Bot KO! Respawning...", "⭐⭐⭐ ¡Bot derrotado! Reapareciendo...");
           setTimeout(() => { bot.hp = 100; }, 1800);
         }
         return false;
       }
-      if (boss.active && Math.hypot(p.x - boss.x, p.y - boss.y) < 36 * boss.scale) {
+      if (boss.active && Math.hypot(p.x - boss.x, p.y - boss.y) < 38 * boss.scale) {
         boss.hp = Math.max(0, boss.hp - p.dmg);
+        spawnParticles(p.x, p.y, p.col, p.isSuper ? 18 : 9, p.isSuper ? 4.2 : 2.8);
+        spawnText(boss.x + (Math.random() - 0.5) * 26, boss.y - 34 * boss.scale, p.isSuper ? `-${p.dmg} ⚡` : `-${p.dmg}`, p.col);
+        if (p.isSuper) shake = 7;
         if (p.owner === "p") {
           player.rage = Math.min(100, player.rage + 28);
           if (superBtn) superBtn.disabled = player.rage < 100;
@@ -562,75 +891,177 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
         if (boss.hp < boss.maxHp * 0.7 && boss.scale === 1) {
           boss.scale = 2.6;
           boss.specie = boss.evo || "charizard";
+          shake = 10;
+          spawnShockwave(boss.x, boss.y, "#a855f7", 110);
+          spawnParticles(boss.x, boss.y, "#facc15", 24, 4.5);
+          spawnText(boss.x, boss.y - 95, "🍄 4X GIANT!", "#c084fc");
           playSfx("evolve");
           setStatus(`🍄 Boss evolved into ${boss.specie.toUpperCase()} & grew 4x!`, `🍄 ¡El Boss evolucionó a ${boss.specie.toUpperCase()} y creció 4x!`);
         }
         if (boss.hp <= 0) {
+          const defeatedSpecie = boss.specie;
           boss.active = false;
           house.sleeping = true;
           tourStep = 0;
+          shake = 12;
+          spawnShockwave(boss.x, boss.y, "#facc15", 130);
+          spawnParticles(boss.x, boss.y, "#facc15", 32, 5);
           playSfx("evolve");
           const elapsedSec = Math.max(1, Math.round((Date.now() - (bossStartMs || Date.now())) / 1000));
+          lastWinText = currentLang === "en"
+            ? `🏆 I defeated ${defeatedSpecie.toUpperCase()} Boss in ${elapsedSec}s in wPokemon Kids Arena! Beat my time: https://wpokemon-kids.wisrovi.dev/#playable-arena`
+            : `🏆 ¡Vencí al Boss ${defeatedSpecie.toUpperCase()} en ${elapsedSec}s en wPokemon Kids Arena! Supera mi récord: https://wpokemon-kids.wisrovi.dev/#playable-arena`;
+          if (shareBtn) shareBtn.hidden = false;
           setStatus(`⭐⭐⭐ YOU WIN in ${elapsedSec}s! Boss returned to Minicasa!`, `⭐⭐⭐ ¡GANASTE en ${elapsedSec}s! ¡El Boss volvió a dormir!`);
-          submitBossScore(player.specie, boss.specie, elapsedSec);
+          const trainerName = (trainerInput?.value || localStorage.getItem("wpk_trainer_name") || "Hero").trim() || "Hero";
+          submitBossScore(trainerName, player.specie, defeatedSpecie, elapsedSec);
         }
         return false;
       }
       return p.x > 0 && p.x < canvas.width && p.y > 0 && p.y < canvas.height;
     });
 
+    // Allies
     for (const al of allies) {
-      const aImg = spriteImgs[al.specie];
-      if (aImg?.complete) ctx.drawImage(aImg, al.x - 22, al.y - 22, 44, 44);
+      drawSpriteEntity(spriteImgs[al.specie], al.x, al.y, 44, al.fx, frame * 0.14 + al.t);
     }
 
+    // Rival Bot
     if (botEnabled && bot.hp > 0) {
-      const bImg = spriteImgs[bot.specie];
-      if (bImg?.complete) ctx.drawImage(bImg, bot.x - 24, bot.y - 24, 48, 48);
-      ctx.fillStyle = "#f97316";
-      ctx.fillRect(bot.x - 20, bot.y - 32, (40 * bot.hp) / 100, 4);
+      drawSpriteEntity(spriteImgs[bot.specie], bot.x, bot.y, 48, bot.fx, frame * 0.12);
+      drawBar(bot.x - 20, bot.y - 34, 40, 5, bot.hp / 100, "#f97316");
     }
 
+    // Boss
     if (boss.active) {
       if (boss.jumpY > 0) boss.jumpY = Math.max(0, boss.jumpY - 2.2);
       const dxB = player.x - boss.x, dyB = player.y - boss.y, dB = Math.hypot(dxB, dyB) || 1;
+      boss.fx = dxB >= 0 ? 1 : -1;
       if (dB > 90) {
-        boss.x += (dxB / dB) * 1.1;
-        boss.y += (dyB / dB) * 1.1;
+        boss.x += (dxB / dB) * 1.15;
+        boss.y += (dyB / dB) * 1.15;
       }
       const bSz = 56 * boss.scale;
-      const bImg = spriteImgs[boss.specie];
-      if (bImg?.complete) ctx.drawImage(bImg, boss.x - bSz / 2, boss.y - bSz / 2 - boss.jumpY, bSz, bSz);
-      ctx.fillStyle = "#a855f7";
-      ctx.fillRect(boss.x - 40, boss.y - bSz / 2 - 12 - boss.jumpY, (80 * boss.hp) / boss.maxHp, 6);
+      drawSpriteEntity(spriteImgs[boss.specie], boss.x, boss.y - boss.jumpY, bSz, boss.fx, frame * 0.1);
+      drawBar(boss.x - 42, boss.y - bSz / 2 - 14 - boss.jumpY, 84, 7, boss.hp / boss.maxHp, "#a855f7");
     }
 
+    // Players
     const drawP = (pl, col) => {
-      const pImg = spriteImgs[pl.specie];
-      if (pImg?.complete) ctx.drawImage(pImg, pl.x - 28, pl.y - 28, 56, 56);
-      ctx.fillStyle = col;
-      ctx.fillRect(pl.x - 24, pl.y - 36, (48 * pl.hp) / 100, 5);
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(pl.x - 24, pl.y - 30, (48 * pl.rage) / 100, 4);
+      if (pl.rage >= 100) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(250, 204, 21, ${(0.5 + Math.sin(frame * 0.2) * 0.35).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(pl.x, pl.y + 18, 28, 12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawSpriteEntity(spriteImgs[pl.specie], pl.x, pl.y, 56, pl.fx, pl.moving ? frame * 0.28 : frame * 0.08);
+      drawBar(pl.x - 24, pl.y - 38, 48, 5, pl.hp / 100, col);
+      drawBar(pl.x - 24, pl.y - 31, 48, 4, pl.rage / 100, "#facc15");
     };
     drawP(player, "#22c55e");
     if (twoPlayer) drawP(player2, "#38bdf8");
 
-    // 3-Step Kid-Friendly Guided Tour Arrow
+    // Shockwaves & Particles
+    shockwaves = shockwaves.filter((s) => {
+      s.r += 4.2;
+      s.alpha *= 0.88;
+      if (s.alpha < 0.05 || s.r > s.maxR) return false;
+      ctx.save();
+      ctx.strokeStyle = s.col;
+      ctx.globalAlpha = s.alpha;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return true;
+    });
+
+    particles = particles.filter((pt) => {
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.life--;
+      if (pt.life <= 0) return false;
+      ctx.save();
+      ctx.globalAlpha = pt.life / pt.maxLife;
+      ctx.fillStyle = pt.col;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return true;
+    });
+
+    floatingTexts = floatingTexts.filter((ft) => {
+      ft.y -= 0.85;
+      ft.life--;
+      if (ft.life <= 0) return false;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+      ctx.font = "900 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#000000";
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.col;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+      return true;
+    });
+
+    // In-Canvas Arcade HUD
+    ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
+    drawRoundRect(14, 10, 220, 26, 13);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText(`${player.specie.toUpperCase()} • ${allies.length} ${currentLang === "en" ? "Allies" : "Aliados"}`, 26, 27);
+
+    if (boss.active) {
+      const sec = Math.max(0, Math.floor((Date.now() - bossStartMs) / 1000));
+      ctx.fillStyle = "rgba(2, 6, 23, 0.78)";
+      drawRoundRect(canvas.width - 284, 10, 270, 28, 14);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(168, 85, 247, 0.65)";
+      ctx.stroke();
+      ctx.fillStyle = "#e9d5ff";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText(`👹 ${boss.specie.toUpperCase()} • ⏱ ${sec}s`, canvas.width - 272, 27);
+      drawBar(canvas.width - 134, 19, 108, 9, boss.hp / boss.maxHp, "#a855f7");
+    }
+
+    // Modern Guided Tour Pill
     if (tourStep > 0) {
       const mList = getMounds();
       const target = tourStep === 1 ? mList[2] : tourStep === 2 ? house : boss.active ? boss : house;
-      const bounce = Math.sin(Date.now() / 220) * 6;
+      const bounce = Math.sin(frame * 0.12) * 5;
       const txt = tourStep === 1
-        ? (currentLang === "en" ? "1. Dig Red Mound!" : "1. ¡Excava Rojo!")
+        ? (currentLang === "en" ? "1. Dig Red Mound!" : "1. ¡Excava Montículo Rojo!")
         : tourStep === 2
-          ? (currentLang === "en" ? "2. Shoot Minicasa!" : "2. ¡Toca la Casa!")
+          ? (currentLang === "en" ? "2. Hit Minicasa!" : "2. ¡Dispara a la Casa!")
           : (currentLang === "en" ? "3. Beat the Boss!" : "3. ¡Vence al Boss!");
+      const tx = Math.max(90, Math.min(canvas.width - 90, target.x));
+      const ty = Math.max(46, target.y - 60 + bounce);
+      ctx.font = "800 11px sans-serif";
+      const tw = ctx.measureText(txt).width + 24;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      drawRoundRect(tx - tw / 2, ty - 14, tw, 24, 12);
+      ctx.fill();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.fillStyle = "#facc15";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(`⬇ ${txt}`, target.x - 52, target.y - 52 + bounce);
+      ctx.textAlign = "center";
+      ctx.fillText(txt, tx, ty + 2);
+      ctx.textAlign = "left";
     }
 
+    ctx.restore();
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
@@ -826,21 +1257,22 @@ async function loadLeaderboard() {
       box.innerHTML = `<div class="hof-row"><span>${currentLang === "en" ? "Be the first to defeat the Boss in the Mini-Arena above!" : "¡Sé el primero en vencer al Boss arriba!"}</span><span>🏆</span></div>`;
       return;
     }
+    const myName = (localStorage.getItem("wpk_trainer_name") || "").trim().toLowerCase();
     box.innerHTML = rows
-      .map(
-        (r, i) =>
-          `<div class="hof-row"><span>#${i + 1} ${r.player_name} (${r.specie.toUpperCase()} vs ${r.boss_specie.toUpperCase()})</span><span>⏱ ${r.time_sec}s</span></div>`
-      )
+      .map((r, i) => {
+        const isMe = myName && String(r.player_name || "").trim().toLowerCase() === myName;
+        return `<div class="hof-row${isMe ? " hof-me" : ""}"><span>#${i + 1} ${r.player_name} (${r.specie.toUpperCase()} vs ${r.boss_specie.toUpperCase()})</span><span>⏱ ${r.time_sec}s</span></div>`;
+      })
       .join("");
   } catch {}
 }
 
-async function submitBossScore(specie, bossSpecie, timeSec) {
+async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
   try {
     await fetch(`${CDN_BASE}/score`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ playerName: "Hero", specie, bossSpecie, timeSec })
+      body: JSON.stringify({ playerName: playerName || "Hero", specie, bossSpecie, timeSec })
     });
     loadLeaderboard();
   } catch {}
@@ -932,6 +1364,18 @@ async function submitBossScore(specie, bossSpecie, timeSec) {
 
   atkBtn?.addEventListener("click", () => sendJson({ type: "INPUT_ATTACK", playerId: pid }));
   supBtn?.addEventListener("click", () => sendJson({ type: "INPUT_ULTIMATE", playerId: pid }));
+
+  const qrImg = document.getElementById("wcQrImg");
+  if (qrImg) {
+    const targetUrl = "https://wpokemon-kids.wisrovi.dev/#web-controller";
+    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=132x132&data=${encodeURIComponent(targetUrl)}`;
+  }
 })();
 
 loadLeaderboard();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
