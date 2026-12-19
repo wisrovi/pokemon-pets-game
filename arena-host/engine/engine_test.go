@@ -269,3 +269,35 @@ func TestPlayerDigsAtBossHouseForHealOrEvolution(t *testing.T) {
 		t.Fatalf("expected excavated loot (heal, fury, or evolution), got %+v", p1)
 	}
 }
+
+func TestMoveMoundAndColorLoot(t *testing.T) {
+	eng := NewArenaEngine("MoundHost")
+	eng.MoveMound("m2", 300, 300) // green mound -> heal
+	eng.MoveMound("m3", 500, 300) // red mound -> evolution
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	eng.JoinPlayer("p2", "Mia", "charizard", "fire")
+	for i := 0; i < 40; i++ {
+		eng.Step(0.1)
+	}
+
+	eng.mu.Lock()
+	eng.players["p1"].x = 300
+	eng.players["p1"].y = 300
+	eng.players["p1"].hp = 40
+	eng.mu.Unlock()
+	eng.TriggerAttack("p1")
+	if hp := eng.Snapshot().Players[0].HP; hp != 80 {
+		t.Fatalf("expected green mound to heal +40 HP (40->80), got %d", hp)
+	}
+
+	eng.mu.Lock()
+	eng.players["p1"].digCD = 0
+	eng.players["p1"].attackCD = 0
+	eng.players["p1"].x = 500
+	eng.players["p1"].y = 300
+	eng.mu.Unlock()
+	eng.TriggerAttack("p1")
+	if sp := eng.Snapshot().Players[0].Specie; sp != "raichu" {
+		t.Fatalf("expected red mound to evolve pikachu -> raichu, got %s", sp)
+	}
+}
