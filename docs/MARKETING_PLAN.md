@@ -44,4 +44,4 @@
 
 ---
 
-*Estado: Plan anotado y listo. Se ejecutará en cuanto el autor dé el visto bueno final.*
+*Estado: Completado — Web de marketing en Cloudflare (`https://wpokemon-kids.wisrovi-rodriguez.workers.dev`), CDN R2 (`https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev`), 4 GIFs, capturas y 8 videos promocionales (ES/EN) generados en `media/`.*
