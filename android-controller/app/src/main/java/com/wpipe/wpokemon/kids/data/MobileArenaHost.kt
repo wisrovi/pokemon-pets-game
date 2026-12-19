@@ -159,9 +159,9 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     private var bossZ = 0.0
     private var bossVz = 0.0
     private val moundOffsets = listOf(
-        Triple("m1", -215.0 to -18.0, "brown"),
-        Triple("m2", -140.0 to -86.0, "green"),
-        Triple("m3", -175.0 to 46.0, "red"),
+        Triple("m1", -225.0 to -34.0, "brown"),
+        Triple("m2", -140.0 to -96.0, "green"),
+        Triple("m3", -205.0 to 28.0, "red"),
         Triple("m4", -12.0 to -128.0, "boss_evo")
     )
     private val moundCooldowns = ConcurrentHashMap<String, Double>()
@@ -396,6 +396,15 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             val lines = headerStr.split("\r\n")
             val firstLine = lines.firstOrNull() ?: return
 
+            if (firstLine.startsWith("GET / ")) {
+                val ip = localIpAddress()
+                val html = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>wPokemon Kids TV Arena</title><style>body{font-family:system-ui,sans-serif;background:#090d16;color:#f8fafc;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}.card{background:#111827;border:2px solid #facc15;border-radius:20px;padding:28px;max-width:420px}.btn{display:inline-block;margin-top:14px;background:#facc15;color:#0f172a;padding:12px 20px;border-radius:12px;font-weight:800;text-decoration:none}</style></head><body><div class="card"><h1>📺 wPokemon Kids TV Arena</h1><p>IP: <strong>$ip:47851</strong> • Players: <strong>${players.size}</strong></p><a class="btn" href="https://wpokemon-kids.wisrovi.dev/?ip=$ip#web-controller">📱 Open Web Controller</a></div></body></html>"""
+                val bytes = html.toByteArray(Charsets.UTF_8)
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray(Charsets.UTF_8))
+                out.write(bytes)
+                out.flush()
+                return
+            }
             if (firstLine.startsWith("GET /health")) {
                 val body = JSONObject()
                     .put("ok", true)
@@ -680,7 +689,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             if (f.isBot && f.state == "active") {
                 val tx: Double
                 val ty: Double
-                var hasTarget = false
+                val hasTarget: Boolean
                 if (mode == "boss" && bossAwake) {
                     tx = bossX; ty = bossY; hasTarget = true
                 } else {
