@@ -204,6 +204,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
   const superBtn = document.getElementById("miniSuperBtn");
   const soundBtn = document.getElementById("miniSoundBtn");
   const modeBtn = document.getElementById("miniModeBtn");
+  const wallpaperBtn = document.getElementById("miniWallpaperBtn");
   const p2Btn = document.getElementById("mini2PBtn");
   const addAllyBtn = document.getElementById("miniAddAllyBtn");
   const wakeBossBtn = document.getElementById("miniBossBtn");
@@ -245,10 +246,10 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
 
   const house = { x: 750, y: 325, sleeping: true };
   const moundOffsets = [
-    { ox: -120, oy: -18, col: "#d97706", glow: "rgba(217,119,6,0.45)", kind: "brown" },
-    { ox: -72, oy: -82, col: "#22c55e", glow: "rgba(34,197,94,0.45)", kind: "green" },
-    { ox: -158, oy: 42, col: "#ef4444", glow: "rgba(239,68,68,0.5)", kind: "red" },
-    { ox: -52, oy: 60, col: "#a855f7", glow: "rgba(168,85,247,0.45)", kind: "boss_evo" }
+    { ox: -120, oy: -18, col: "#d97706", glow: "rgba(217,119,6,0.45)", kind: "brown", cd: 0 },
+    { ox: -72, oy: -82, col: "#22c55e", glow: "rgba(34,197,94,0.45)", kind: "green", cd: 0 },
+    { ox: -158, oy: 42, col: "#ef4444", glow: "rgba(239,68,68,0.5)", kind: "red", cd: 0 },
+    { ox: -52, oy: 60, col: "#a855f7", glow: "rgba(168,85,247,0.45)", kind: "boss_evo", cd: 0 }
   ];
   function getMounds() {
     return moundOffsets.map((m) => ({ ...m, x: house.x + m.ox, y: house.y + m.oy }));
@@ -256,11 +257,11 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
 
   let selectedStarterHero = "pikachu";
   let twoPlayer = false;
-  let player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: "pikachu", moving: false };
-  let player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: "charmander", moving: false };
+  let player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: "pikachu", moving: false, walkPhase: 0, digTimer: 0, digCharge: 0 };
+  let player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: "charmander", moving: false, walkPhase: 0, digTimer: 0, digCharge: 0 };
   let allies = [];
-  let bot = { x: 340, y: 120, fx: -1, hp: 100, specie: "squirtle", cd: 0, t: 0 };
-  let boss = { active: false, x: 710, y: 300, fx: -1, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", evo: "charizard", jumpY: 0 };
+  let bot = { x: 340, y: 120, fx: -1, hp: 100, specie: "squirtle", cd: 0, t: 0, walkPhase: 0 };
+  let boss = { active: false, x: 710, y: 300, fx: -1, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", evo: "charizard", jumpY: 0, moving: false, walkPhase: 0, digTimer: 0, seekingMushroom: false };
   let projs = [];
   let particles = [];
   let shockwaves = [];
@@ -275,6 +276,118 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
   let tourStep = 1; // 1: Dig Red Mound, 2: Wake Minicasa, 3: Defeat Boss, 0: Done
   let frame = 0;
   let shake = 0;
+  let desktopOS = "ubuntu";
+  let autoSwapOS = true;
+
+  wallpaperBtn?.addEventListener("click", () => {
+    autoSwapOS = false;
+    desktopOS = desktopOS === "ubuntu" ? "windows" : "ubuntu";
+    wallpaperBtn.textContent = desktopOS === "ubuntu" ? "🐧 Ubuntu" : "🪟 Windows";
+  });
+
+  function drawDesktopWallpaper() {
+    const w = canvas.width, h = canvas.height;
+    if (desktopOS === "ubuntu") {
+      // Ubuntu 24.04 Noble / Jammy purple-orange wallpaper
+      const ug = ctx.createLinearGradient(0, 0, w, h);
+      ug.addColorStop(0, "#2c001e");
+      ug.addColorStop(0.48, "#5e2750");
+      ug.addColorStop(0.85, "#b83b24");
+      ug.addColorStop(1, "#e95420");
+      ctx.fillStyle = ug;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle Ubuntu geometric waves
+      ctx.fillStyle = "rgba(255, 255, 255, 0.045)";
+      ctx.beginPath();
+      ctx.moveTo(w * 0.25, h);
+      ctx.bezierCurveTo(w * 0.45, h * 0.55, w * 0.72, h * 0.45, w, h * 0.18);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(233, 84, 32, 0.16)";
+      ctx.beginPath();
+      ctx.arc(w * 0.68, h * 0.48, 175, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Top GNOME bar
+      ctx.fillStyle = "rgba(15, 10, 18, 0.78)";
+      ctx.fillRect(0, 0, w, 22);
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Ubuntu Desktop • wPokemon Kids Overlay", w / 2, 14);
+      ctx.textAlign = "left";
+
+      // Left Ubuntu Dock
+      ctx.fillStyle = "rgba(18, 10, 22, 0.72)";
+      drawRoundRect(6, 30, 38, h - 42, 12);
+      ctx.fill();
+      const dockCols = ["#e95420", "#38bdf8", "#22c55e", "#facc15", "#a855f7"];
+      dockCols.forEach((c, idx) => {
+        ctx.fillStyle = c;
+        drawRoundRect(13, 44 + idx * 42, 24, 24, 6);
+        ctx.fill();
+      });
+    } else {
+      // Windows 11 Bloom wallpaper
+      const wg = ctx.createRadialGradient(w * 0.5, h * 0.46, 30, w * 0.5, h * 0.5, 560);
+      wg.addColorStop(0, "#1d6fd8");
+      wg.addColorStop(0.55, "#0b3570");
+      wg.addColorStop(1, "#031126");
+      ctx.fillStyle = wg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Bloom translucent silk petals
+      const petals = [
+        { rx: w * 0.48, ry: h * 0.48, radX: 170, radY: 95, rot: -0.35, col: "rgba(56, 189, 248, 0.24)" },
+        { rx: w * 0.54, ry: h * 0.44, radX: 155, radY: 85, rot: 0.45, col: "rgba(96, 165, 250, 0.26)" },
+        { rx: w * 0.49, ry: h * 0.52, radX: 130, radY: 75, rot: 0.1, col: "rgba(147, 197, 253, 0.2)" }
+      ];
+      for (const pt of petals) {
+        ctx.save();
+        ctx.translate(pt.rx, pt.ry);
+        ctx.rotate(pt.rot);
+        ctx.fillStyle = pt.col;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.radX, pt.radY, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Desktop shortcut icons on top-left
+      const shortcuts = ["This PC", "wPokemon", "Games"];
+      shortcuts.forEach((lbl, idx) => {
+        ctx.fillStyle = idx === 1 ? "#facc15" : "#60a5fa";
+        drawRoundRect(18, 42 + idx * 54, 24, 22, 5);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.font = "9px sans-serif";
+        ctx.fillText(lbl, 14, 74 + idx * 54);
+      });
+
+      // Bottom Windows 11 centered Taskbar
+      ctx.fillStyle = "rgba(10, 18, 34, 0.78)";
+      ctx.fillRect(0, h - 30, w, 30);
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.beginPath();
+      ctx.moveTo(0, h - 30);
+      ctx.lineTo(w, h - 30);
+      ctx.stroke();
+      const winIcons = ["#38bdf8", "#94a3b8", "#facc15", "#22c55e", "#a855f7"];
+      winIcons.forEach((c, idx) => {
+        ctx.fillStyle = c;
+        drawRoundRect(w / 2 - 66 + idx * 28, h - 23, 16, 16, 4);
+        ctx.fill();
+      });
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText("Windows 11 • wPokemon Overlay", w - 14, h - 11);
+      ctx.textAlign = "left";
+    }
+  }
 
   function drawRoundRect(x, y, w, h, r) {
     ctx.beginPath();
@@ -322,7 +435,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     ].filter((c) => !used.has(c.base) && !used.has(c.evo));
     const pick = pool[Math.floor(Math.random() * Math.max(1, pool.length))] || { base: "gastly", mid: "gastly", evo: "gengar" };
     const hp = 450 + allies.length * 180 + (twoPlayer ? 180 : 0);
-    boss = { active: true, x: house.x - 75, y: house.y - 30, fx: -1, hp, maxHp: hp, scale: 1, specie: pick.mid, evo: pick.evo, jumpY: 26 };
+    boss = { active: true, x: house.x - 75, y: house.y - 30, fx: -1, hp, maxHp: hp, scale: 1, specie: pick.mid, evo: pick.evo, jumpY: 26, moving: false, walkPhase: 0, digTimer: 0, seekingMushroom: false };
     shake = 8;
     spawnShockwave(house.x, house.y, "#ef4444", 88);
     spawnParticles(house.x, house.y, "#facc15", 20, 4);
@@ -335,11 +448,12 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     house.x = 750;
     house.y = 325;
     house.sleeping = true;
-    player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero, moving: false };
-    player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero === "charmander" ? "squirtle" : "charmander", moving: false };
+    moundOffsets.forEach((m) => { m.cd = 0; });
+    player = { x: 180, y: 220, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero, moving: false, walkPhase: 0, digTimer: 0, digCharge: 0 };
+    player2 = { x: 180, y: 320, fx: 1, fy: 0, hp: 100, rage: 20, specie: selectedStarterHero === "charmander" ? "squirtle" : "charmander", moving: false, walkPhase: 0, digTimer: 0, digCharge: 0 };
     allies = [];
-    bot = { x: 340, y: 120, fx: -1, hp: 100, specie: selectedStarterHero === "squirtle" ? "charmander" : "squirtle", cd: 0, t: 0 };
-    boss = { active: false, x: 710, y: 300, fx: -1, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", evo: "charizard", jumpY: 0 };
+    bot = { x: 340, y: 120, fx: -1, hp: 100, specie: selectedStarterHero === "squirtle" ? "charmander" : "squirtle", cd: 0, t: 0, walkPhase: 0 };
+    boss = { active: false, x: 710, y: 300, fx: -1, hp: 600, maxHp: 600, scale: 1, specie: "charmeleon", evo: "charizard", jumpY: 0, moving: false, walkPhase: 0, digTimer: 0, seekingMushroom: false };
     projs = [];
     particles = [];
     shockwaves = [];
@@ -418,35 +532,53 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     return null;
   }
 
+  function nearestMound(actor) {
+    for (const m of getMounds()) {
+      if (m.kind !== "boss_evo" && m.cd <= 0 && Math.hypot(actor.x - m.x, actor.y - m.y) < 42) return m;
+    }
+    return null;
+  }
+
+  function digMound(actor, m, isMainP1 = true) {
+    const rawM = moundOffsets.find((o) => o.kind === m.kind);
+    if (rawM) rawM.cd = 160;
+    actor.digTimer = 22;
+    actor.digCharge = 0;
+    // Dirt clods flying up from digging
+    spawnParticles(m.x, m.y, "#92400e", 10, 3.6);
+    spawnParticles(m.x, m.y, "#b45309", 8, 2.8);
+    if (m.kind === "red") {
+      const chain = STARTER_CHAINS[actor.specie] || STARTER_CHAINS[selectedStarterHero] || ["pikachu", "raichu"];
+      actor.specie = chain[chain.length - 1];
+      if (tourStep === 1) tourStep = 2;
+      shake = 6;
+      spawnShockwave(actor.x, actor.y, "#ef4444", 72);
+      spawnParticles(actor.x, actor.y, "#facc15", 20, 4);
+      spawnText(actor.x, actor.y - 44, `💎 ${actor.specie.toUpperCase()}!`, "#f87171");
+      playSfx("evolve");
+      setStatus(`💎 Dug & EVOLVED into ${actor.specie.toUpperCase()}!`, `💎 ¡Excavó y EVOLUCIONÓ a ${actor.specie.toUpperCase()}!`);
+    } else if (m.kind === "green") {
+      actor.hp = Math.min(100, actor.hp + 40);
+      spawnParticles(actor.x, actor.y, "#22c55e", 14, 3);
+      spawnText(actor.x, actor.y - 42, "⛏ +40 HP", "#4ade80");
+      playSfx("dig");
+      setStatus("⛏ Dug Heal Herb: +40 HP!", "⛏ ¡Hierba Curativa: +40 HP!");
+    } else {
+      actor.rage = Math.min(100, actor.rage + 55);
+      spawnParticles(actor.x, actor.y, "#f59e0b", 14, 3);
+      spawnText(actor.x, actor.y - 42, "⛏ +55% FURY", "#fbbf24");
+      playSfx("dig");
+      setStatus("⛏ Dug Fury Shard: +55% Fury!", "⛏ ¡Cristal de Furia: +55%!");
+    }
+    if (isMainP1 && superBtn) superBtn.disabled = actor.rage < 100;
+  }
+
   function doActionFor(actor, isSuper = false, isMainP1 = true) {
     if (isSuper && actor.rage < 100) return;
     if (!isSuper) {
       const m = nearestMound(actor);
       if (m) {
-        if (m.kind === "red") {
-          const chain = STARTER_CHAINS[actor.specie] || STARTER_CHAINS[selectedStarterHero] || ["pikachu", "raichu"];
-          actor.specie = chain[chain.length - 1];
-          if (tourStep === 1) tourStep = 2;
-          shake = 6;
-          spawnShockwave(actor.x, actor.y, "#ef4444", 72);
-          spawnParticles(actor.x, actor.y, "#facc15", 20, 4);
-          spawnText(actor.x, actor.y - 42, `💎 ${actor.specie.toUpperCase()}!`, "#f87171");
-          playSfx("evolve");
-          setStatus(`💎 EVOLVED into ${actor.specie.toUpperCase()}!`, `💎 ¡EVOLUCIONÓ a ${actor.specie.toUpperCase()}!`);
-        } else if (m.kind === "green") {
-          actor.hp = Math.min(100, actor.hp + 40);
-          spawnParticles(actor.x, actor.y, "#22c55e", 14, 3);
-          spawnText(actor.x, actor.y - 40, "+40 HP", "#4ade80");
-          playSfx("dig");
-          setStatus("💊 +40 HP Healed!", "💊 ¡+40 HP Curados!");
-        } else {
-          actor.rage = Math.min(100, actor.rage + 55);
-          spawnParticles(actor.x, actor.y, "#f59e0b", 14, 3);
-          spawnText(actor.x, actor.y - 40, "+55% FURY", "#fbbf24");
-          playSfx("dig");
-          setStatus("⚡ +55% Fury Charged!", "⚡ ¡+55% de Furia!");
-        }
-        if (isMainP1 && superBtn) superBtn.disabled = actor.rage < 100;
+        digMound(actor, m, isMainP1);
         return;
       }
     } else {
@@ -659,10 +791,11 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     }
   }
 
-  function drawMound(m, isNear) {
-    // Elemental glow aura
+  function drawMound(m, isNear, digPct = 0) {
+    // Elemental glow aura (dimmed while on cooldown)
+    const ready = m.cd <= 0;
     const aura = ctx.createRadialGradient(m.x, m.y, 2, m.x, m.y, 24);
-    aura.addColorStop(0, m.glow);
+    aura.addColorStop(0, ready ? m.glow : "rgba(100,116,139,0.2)");
     aura.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
@@ -679,35 +812,74 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     ctx.ellipse(m.x, m.y + 1, 13, 6.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Elemental gem crystal in center
-    ctx.fillStyle = m.col;
-    ctx.beginPath();
-    ctx.arc(m.x, m.y - 2 + Math.sin(frame * 0.1 + m.x) * 1.5, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = isNear ? 2 : 1;
-    ctx.stroke();
+    if (ready) {
+      // Elemental gem crystal in center
+      ctx.fillStyle = m.col;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y - 2 + Math.sin(frame * 0.1 + m.x) * 1.5, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = isNear ? 2 : 1;
+      ctx.stroke();
+    } else {
+      // Cooldown recharge arc
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y + 1, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - m.cd / 160));
+      ctx.stroke();
+    }
 
-    if (isNear) {
+    if (isNear && ready) {
       ctx.strokeStyle = "#facc15";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(m.x, m.y + 2, 22, 13, 0, 0, Math.PI * 2);
       ctx.stroke();
+      if (digPct > 0) {
+        ctx.strokeStyle = "#4ade80";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y - 16, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * digPct);
+        ctx.stroke();
+      }
     }
   }
 
-  function drawSpriteEntity(img, x, y, size, fx, bobPhase = 0) {
+  function drawSpriteEntity(img, x, y, size, fx, walkPhase = 0, isMoving = false, digTimer = 0) {
+    let lift = 0;
+    let rot = 0;
+    let sx = 1;
+    let sy = 1;
+    if (digTimer > 0) {
+      lift = Math.abs(Math.sin(digTimer * 0.75)) * 6;
+      rot = Math.sin(digTimer * 1.1) * 0.28;
+      sx = 1.07;
+      sy = 0.93;
+    } else if (isMoving) {
+      lift = Math.abs(Math.sin(walkPhase)) * 7.5;
+      rot = Math.sin(walkPhase) * 0.13;
+      const stride = Math.cos(walkPhase * 2) * 0.06;
+      sx = 1 + stride;
+      sy = 1 - stride;
+    } else {
+      const breathe = Math.sin(walkPhase) * 0.03;
+      sy = 1 + breathe;
+      sx = 1 - breathe * 0.6;
+    }
+
+    const shadowScale = Math.max(0.7, 1 - lift * 0.03);
     ctx.fillStyle = "rgba(0,0,0,0.42)";
     ctx.beginPath();
-    ctx.ellipse(x, y + size * 0.42, size * 0.36, size * 0.13, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + size * 0.42, size * 0.36 * shadowScale, size * 0.13 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (!img?.complete) return;
-    const bob = Math.sin(bobPhase) * 2.5;
     ctx.save();
-    ctx.translate(x, y + bob);
+    ctx.translate(x, y - lift);
     if (fx < 0) ctx.scale(-1, 1);
+    ctx.rotate(rot);
+    ctx.scale(sx, sy);
     ctx.drawImage(img, -size / 2, -size / 2, size, size);
     ctx.restore();
   }
@@ -725,18 +897,42 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
 
   function loop() {
     frame++;
+    for (const o of moundOffsets) {
+      if (o.cd > 0) o.cd--;
+    }
+
     let dx = 0, dy = 0;
     if (keys["a"] || keys["pad_left"] || (!twoPlayer && keys["arrowleft"])) dx -= 1;
     if (keys["d"] || keys["pad_right"] || (!twoPlayer && keys["arrowright"])) dx += 1;
     if (keys["w"] || keys["pad_up"] || (!twoPlayer && keys["arrowup"])) dy -= 1;
     if (keys["s"] || keys["pad_down"] || (!twoPlayer && keys["arrowdown"])) dy += 1;
     player.moving = dx !== 0 || dy !== 0;
+    if (player.digTimer > 0) player.digTimer--;
     if (player.moving) {
       const m = Math.hypot(dx, dy);
       player.fx = dx / m;
       player.fy = dy / m;
       player.x = Math.max(32, Math.min(848, player.x + player.fx * 4.2));
       player.y = Math.max(46, Math.min(398, player.y + player.fy * 4.2));
+      player.walkPhase += 0.34;
+      player.digCharge = 0;
+      if (frame % 7 === 0) {
+        particles.push({ x: player.x - player.fx * 10, y: player.y + 20, vx: -player.fx * 0.6, vy: -0.4, r: 2.6, col: "rgba(203,213,225,0.45)", life: 14, maxLife: 14 });
+      }
+    } else {
+      player.walkPhase += 0.08;
+      const nmAuto = nearestMound(player);
+      if (nmAuto) {
+        player.digCharge++;
+        if (player.digCharge % 6 === 0) {
+          particles.push({ x: nmAuto.x + (Math.random() - 0.5) * 14, y: nmAuto.y, vx: (Math.random() - 0.5) * 1.4, vy: -1.6, r: 2.2, col: "#92400e", life: 14, maxLife: 14 });
+        }
+        if (player.digCharge >= 22) {
+          digMound(player, nmAuto, true);
+        }
+      } else {
+        player.digCharge = 0;
+      }
     }
 
     if (attackBtn) {
@@ -759,23 +955,42 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       if (keys["arrowup"]) dy2 -= 1;
       if (keys["arrowdown"]) dy2 += 1;
       player2.moving = dx2 !== 0 || dy2 !== 0;
+      if (player2.digTimer > 0) player2.digTimer--;
       if (player2.moving) {
         const m2 = Math.hypot(dx2, dy2);
         player2.fx = dx2 / m2;
         player2.fy = dy2 / m2;
         player2.x = Math.max(32, Math.min(848, player2.x + player2.fx * 4.2));
         player2.y = Math.max(46, Math.min(398, player2.y + player2.fy * 4.2));
+        player2.walkPhase += 0.34;
+        player2.digCharge = 0;
+        if (frame % 7 === 0) {
+          particles.push({ x: player2.x - player2.fx * 10, y: player2.y + 20, vx: -player2.fx * 0.6, vy: -0.4, r: 2.6, col: "rgba(203,213,225,0.45)", life: 14, maxLife: 14 });
+        }
+      } else {
+        player2.walkPhase += 0.08;
+        const nm2 = nearestMound(player2);
+        if (nm2) {
+          player2.digCharge++;
+          if (player2.digCharge >= 22) digMound(player2, nm2, false);
+        } else {
+          player2.digCharge = 0;
+        }
       }
     }
 
     for (const al of allies) {
       al.t += 0.04;
+      al.walkPhase = (al.walkPhase || 0) + 0.28;
       const tx = boss.active ? boss.x : bot.x;
       const ty = boss.active ? boss.y : bot.y;
       const vx = Math.cos(al.t) * 1.8;
-      al.fx = tx >= al.x ? 1 : -1;
+      al.fx = vx >= 0 ? 1 : -1;
       al.x = Math.max(36, Math.min(840, al.x + vx));
       al.y = Math.max(48, Math.min(395, al.y + Math.sin(al.t * 1.2) * 1.5));
+      if (frame % 11 === 0) {
+        particles.push({ x: al.x, y: al.y + 16, vx: -vx * 0.3, vy: -0.3, r: 2, col: "rgba(203,213,225,0.35)", life: 12, maxLife: 12 });
+      }
       al.cd--;
       if (al.cd <= 0 && (boss.active || botEnabled)) {
         al.cd = 45;
@@ -786,11 +1001,16 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
 
     if (botEnabled && bot.hp > 0) {
       bot.t += 0.03;
+      bot.walkPhase += 0.26;
       const targetX = boss.active ? boss.x : player.x;
       const targetY = boss.active ? boss.y : player.y;
-      bot.fx = targetX >= bot.x ? 1 : -1;
-      bot.x = Math.max(40, Math.min(820, bot.x + Math.cos(bot.t) * 1.4));
+      const bvx = Math.cos(bot.t) * 1.4;
+      bot.fx = bvx >= 0 ? 1 : -1;
+      bot.x = Math.max(40, Math.min(820, bot.x + bvx));
       bot.y = Math.max(52, Math.min(390, bot.y + Math.sin(bot.t * 1.3) * 1.2));
+      if (frame % 12 === 0) {
+        particles.push({ x: bot.x, y: bot.y + 16, vx: -bvx * 0.3, vy: -0.3, r: 2, col: "rgba(203,213,225,0.35)", life: 12, maxLife: 12 });
+      }
       bot.cd--;
       if (bot.cd <= 0) {
         bot.cd = 65;
@@ -807,36 +1027,19 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
       shake = 0;
     }
 
-    // Modern radial meadow background
-    const bgGrad = ctx.createRadialGradient(canvas.width * 0.45, canvas.height * 0.45, 40, canvas.width * 0.5, canvas.height * 0.5, 560);
-    bgGrad.addColorStop(0, "#102138");
-    bgGrad.addColorStop(0.6, "#091324");
-    bgGrad.addColorStop(1, "#040812");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Subtle ground pebbles & grass tufts
-    for (const d of groundDetails) {
-      if (d.type === "tuft") {
-        ctx.strokeStyle = "rgba(34, 197, 94, 0.16)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(d.x - 3, d.y + 3);
-        ctx.lineTo(d.x, d.y - 3);
-        ctx.lineTo(d.x + 3, d.y + 3);
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = "rgba(148, 163, 184, 0.12)";
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    if (autoSwapOS && frame % 900 === 0 && frame > 0) {
+      desktopOS = desktopOS === "ubuntu" ? "windows" : "ubuntu";
+      if (wallpaperBtn) wallpaperBtn.textContent = desktopOS === "ubuntu" ? "🐧 Ubuntu" : "🪟 Windows";
     }
+
+    // Desktop wallpaper background (Ubuntu / Windows 11)
+    drawDesktopWallpaper();
 
     // Draw 4 textured mounds
     const nearM = nearestMound(player);
     for (const m of getMounds()) {
-      drawMound(m, nearM?.kind === m.kind);
+      const pct = nearM?.kind === m.kind ? Math.min(1, player.digCharge / 22) : 0;
+      drawMound(m, nearM?.kind === m.kind, pct);
     }
 
     // Draw living Minicasa
@@ -888,15 +1091,9 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
           player.rage = Math.min(100, player.rage + 28);
           if (superBtn) superBtn.disabled = player.rage < 100;
         }
-        if (boss.hp < boss.maxHp * 0.7 && boss.scale === 1) {
-          boss.scale = 2.6;
-          boss.specie = boss.evo || "charizard";
-          shake = 10;
-          spawnShockwave(boss.x, boss.y, "#a855f7", 110);
-          spawnParticles(boss.x, boss.y, "#facc15", 24, 4.5);
-          spawnText(boss.x, boss.y - 95, "🍄 4X GIANT!", "#c084fc");
-          playSfx("evolve");
-          setStatus(`🍄 Boss evolved into ${boss.specie.toUpperCase()} & grew 4x!`, `🍄 ¡El Boss evolucionó a ${boss.specie.toUpperCase()} y creció 4x!`);
+        if (boss.hp < boss.maxHp * 0.7 && boss.scale === 1 && !boss.seekingMushroom) {
+          boss.seekingMushroom = true;
+          setStatus("🍄 Boss is running to dig the Giant Mushroom!", "🍄 ¡El Boss corre a excavar el Hongo Gigante!");
         }
         if (boss.hp <= 0) {
           const defeatedSpecie = boss.specie;
@@ -923,26 +1120,69 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
 
     // Allies
     for (const al of allies) {
-      drawSpriteEntity(spriteImgs[al.specie], al.x, al.y, 44, al.fx, frame * 0.14 + al.t);
+      drawSpriteEntity(spriteImgs[al.specie], al.x, al.y, 44, al.fx, al.walkPhase || frame * 0.25, true, 0);
     }
 
     // Rival Bot
     if (botEnabled && bot.hp > 0) {
-      drawSpriteEntity(spriteImgs[bot.specie], bot.x, bot.y, 48, bot.fx, frame * 0.12);
+      drawSpriteEntity(spriteImgs[bot.specie], bot.x, bot.y, 48, bot.fx, bot.walkPhase, true, 0);
       drawBar(bot.x - 20, bot.y - 34, 40, 5, bot.hp / 100, "#f97316");
     }
 
-    // Boss
+    // Boss (walks to purple mound and digs to evolve & grow 4x!)
     if (boss.active) {
       if (boss.jumpY > 0) boss.jumpY = Math.max(0, boss.jumpY - 2.2);
-      const dxB = player.x - boss.x, dyB = player.y - boss.y, dB = Math.hypot(dxB, dyB) || 1;
-      boss.fx = dxB >= 0 ? 1 : -1;
-      if (dB > 90) {
-        boss.x += (dxB / dB) * 1.15;
-        boss.y += (dyB / dB) * 1.15;
+      if (boss.digTimer > 0) {
+        boss.digTimer--;
+        boss.moving = false;
+        if (boss.digTimer % 5 === 0) {
+          spawnParticles(boss.x, boss.y + 18, "#92400e", 5, 3);
+          spawnParticles(boss.x, boss.y + 16, "#a855f7", 4, 2.5);
+        }
+        if (boss.digTimer === 0 && boss.seekingMushroom) {
+          boss.seekingMushroom = false;
+          boss.scale = 2.6;
+          boss.specie = boss.evo || "charizard";
+          shake = 10;
+          spawnShockwave(boss.x, boss.y, "#a855f7", 110);
+          spawnParticles(boss.x, boss.y, "#facc15", 24, 4.5);
+          spawnText(boss.x, boss.y - 95, "🍄 4X GIANT!", "#c084fc");
+          playSfx("evolve");
+          setStatus(`🍄 Boss dug Mushroom, evolved into ${boss.specie.toUpperCase()} & grew 4x!`, `🍄 ¡El Boss excavó el Hongo, evolucionó a ${boss.specie.toUpperCase()} y creció 4x!`);
+        }
+      } else if (boss.seekingMushroom) {
+        const bMound = getMounds()[3];
+        const dxM = bMound.x - boss.x, dyM = bMound.y - boss.y, dM = Math.hypot(dxM, dyM) || 1;
+        boss.fx = dxM >= 0 ? 1 : -1;
+        if (dM > 26) {
+          boss.moving = true;
+          boss.walkPhase += 0.3;
+          boss.x += (dxM / dM) * 2.2;
+          boss.y += (dyM / dM) * 2.2;
+          if (frame % 7 === 0) {
+            particles.push({ x: boss.x, y: boss.y + 20, vx: -boss.fx * 0.5, vy: -0.4, r: 3, col: "rgba(203,213,225,0.45)", life: 14, maxLife: 14 });
+          }
+        } else {
+          boss.moving = false;
+          boss.digTimer = 30;
+        }
+      } else {
+        const dxB = player.x - boss.x, dyB = player.y - boss.y, dB = Math.hypot(dxB, dyB) || 1;
+        boss.fx = dxB >= 0 ? 1 : -1;
+        boss.moving = dB > 90;
+        if (boss.moving) {
+          boss.walkPhase += 0.22;
+          boss.x += (dxB / dB) * 1.15;
+          boss.y += (dyB / dB) * 1.15;
+          if (frame % 10 === 0) {
+            particles.push({ x: boss.x, y: boss.y + 22 * boss.scale, vx: -boss.fx * 0.4, vy: -0.3, r: 2.5 * boss.scale, col: "rgba(203,213,225,0.35)", life: 14, maxLife: 14 });
+          }
+        } else {
+          boss.walkPhase += 0.08;
+        }
       }
       const bSz = 56 * boss.scale;
-      drawSpriteEntity(spriteImgs[boss.specie], boss.x, boss.y - boss.jumpY, bSz, boss.fx, frame * 0.1);
+      drawSpriteEntity(spriteImgs[boss.specie], boss.x, boss.y - boss.jumpY, bSz, boss.fx, boss.walkPhase, boss.moving, boss.digTimer);
       drawBar(boss.x - 42, boss.y - bSz / 2 - 14 - boss.jumpY, 84, 7, boss.hp / boss.maxHp, "#a855f7");
     }
 
@@ -957,7 +1197,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
         ctx.stroke();
         ctx.restore();
       }
-      drawSpriteEntity(spriteImgs[pl.specie], pl.x, pl.y, 56, pl.fx, pl.moving ? frame * 0.28 : frame * 0.08);
+      drawSpriteEntity(spriteImgs[pl.specie], pl.x, pl.y, 56, pl.fx, pl.walkPhase, pl.moving, pl.digTimer);
       drawBar(pl.x - 24, pl.y - 38, 48, 5, pl.hp / 100, col);
       drawBar(pl.x - 24, pl.y - 31, 48, 4, pl.rage / 100, "#facc15");
     };
