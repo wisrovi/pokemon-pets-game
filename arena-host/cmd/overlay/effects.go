@@ -268,8 +268,16 @@ func drawMinicasa(dst *ebiten.Image, cx, cy float32, sleeping, shaking bool, ela
 	// Walls
 	vector.DrawFilledRect(dst, hx-30, hy-8, 60, 36, color.RGBA{254, 243, 199, 245}, true)
 	vector.StrokeRect(dst, hx-30, hy-8, 60, 36, 2.0, color.RGBA{120, 53, 15, 240}, true)
-	// Chimney
+	// Chimney + animated cozy smoke puffs
 	vector.DrawFilledRect(dst, hx+14, hy-38, 10, 18, color.RGBA{180, 83, 9, 245}, true)
+	for i := 0; i < 3; i++ {
+		phase := math.Mod(elapsed*0.9+float64(i)*0.33, 1.0)
+		sx := hx + 19 + float32(math.Sin(elapsed*2.5+float64(i))*5)
+		sy := hy - 42 - float32(phase*34)
+		sr := float32(4.0 + phase*7.0)
+		sa := uint8(170 * (1.0 - phase))
+		vector.DrawFilledCircle(dst, sx, sy, sr, color.RGBA{226, 232, 240, sa}, true)
+	}
 	// Roof (triangle via thick angled lines + fill)
 	for i := 0; i <= 26; i++ {
 		w := float32(i) * 1.45
@@ -321,5 +329,34 @@ func drawPickupItem(dst *ebiten.Image, kind string, cx, cy float32, elapsed floa
 			vector.StrokeLine(dst, x1, y1, x2, y2, 3.0, color.RGBA{125, 211, 252, 245}, true)
 		}
 		vector.DrawFilledCircle(dst, cx, cy, 5, color.RGBA{255, 255, 255, 235}, true)
+	}
+}
+
+// drawMarioItem renders Super Mario-inspired Mushroom, Fire Flower, or Healing Medicine.
+func drawMarioItem(dst *ebiten.Image, kind string, cx, cy float32, elapsed float64) {
+	bob := float32(math.Sin(elapsed*7) * 4)
+	y := cy + bob
+	switch kind {
+	case "mushroom":
+		// Stem
+		vector.DrawFilledRect(dst, cx-7, y+2, 14, 12, color.RGBA{254, 243, 199, 245}, true)
+		// Red cap + white spots
+		vector.DrawFilledCircle(dst, cx, y, 16, color.RGBA{239, 68, 68, 245}, true)
+		vector.DrawFilledCircle(dst, cx-6, y-3, 4.5, color.RGBA{255, 255, 255, 245}, true)
+		vector.DrawFilledCircle(dst, cx+6, y-3, 4.5, color.RGBA{255, 255, 255, 245}, true)
+		vector.DrawFilledCircle(dst, cx, y-8, 3.8, color.RGBA{255, 255, 255, 245}, true)
+	case "flower":
+		// Stem + leaves
+		vector.StrokeLine(dst, cx, y+4, cx, y+18, 4.0, color.RGBA{34, 197, 94, 245}, true)
+		// Fire petals
+		vector.DrawFilledCircle(dst, cx, y, 16, color.RGBA{249, 115, 22, 245}, true)
+		vector.DrawFilledCircle(dst, cx, y, 10, color.RGBA{250, 204, 21, 245}, true)
+		vector.DrawFilledCircle(dst, cx, y, 5, color.RGBA{255, 255, 255, 245}, true)
+	case "medicine":
+		// Emerald potion bottle with white cross
+		vector.DrawFilledRect(dst, cx-10, y-8, 20, 22, color.RGBA{16, 185, 129, 245}, true)
+		vector.StrokeRect(dst, cx-10, y-8, 20, 22, 1.8, color.RGBA{255, 255, 255, 235}, true)
+		vector.StrokeLine(dst, cx-5, y+3, cx+5, y+3, 3.0, color.RGBA{255, 255, 255, 245}, true)
+		vector.StrokeLine(dst, cx, y-2, cx, y+8, 3.0, color.RGBA{255, 255, 255, 245}, true)
 	}
 }
