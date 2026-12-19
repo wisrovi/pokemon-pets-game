@@ -1715,7 +1715,8 @@ async function loadStatsAndVersion() {
       }
       const osLine = document.getElementById("osStatsLine");
       if (osLine && typeof st.totalDownloads === "number") {
-        osLine.textContent = `📊 Live Cloudflare D1 Counter: ${st.totalDownloads} total installs across Android APK, Linux & Windows`;
+        const bp = st.byPlatform || {};
+        osLine.textContent = `📊 Live Cloudflare D1 Installs: ${st.totalDownloads} total (Android APK: ${bp.android || 0} • Linux: ${bp.linux || 0} • Windows: ${bp.windows || 0})`;
       }
     }
   } catch {}
@@ -1740,7 +1741,11 @@ const LANG_EXT = {
     "Videos": "Vídeos",
     "Parents & FAQ": "Pais e FAQ",
     "Contact": "Contato",
-    "⬇️ Install": "⬇️ Instalar"
+    "⬇️ Install": "⬇️ Instalar",
+    "⬇️ Install PC Arena + Phone App": "⬇️ Instalar Arena PC + App",
+    "🖥️ Preview Desktop Demo": "🖥️ Ver Demo no Desktop",
+    "▶ 15s Trailer": "▶ Trailer 15s",
+    "Install on Your PC.<br/>Summon Pokémon from Your Phone.": "Instale no seu PC.<br/>Invoque Pokémon pelo Celular."
   },
   fr: {
     "Desktop Preview": "Aperçu Bureau",
@@ -1749,7 +1754,11 @@ const LANG_EXT = {
     "Videos": "Vidéos",
     "Parents & FAQ": "Parents & FAQ",
     "Contact": "Contact",
-    "⬇️ Install": "⬇️ Installer"
+    "⬇️ Install": "⬇️ Installer",
+    "⬇️ Install PC Arena + Phone App": "⬇️ Installer Arène PC + App",
+    "🖥️ Preview Desktop Demo": "🖥️ Voir Démo Bureau",
+    "▶ 15s Trailer": "▶ Bande-annonce 15s",
+    "Install on Your PC.<br/>Summon Pokémon from Your Phone.": "Installez sur votre PC.<br/>Invoquez vos Pokémon depuis le téléphone."
   }
 };
 
@@ -2044,7 +2053,11 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
     const ip = (ipEl?.value || "127.0.0.1").trim();
     const name = (nameEl?.value || "WebKid").trim();
     const specie = specEl?.value || "pikachu";
+    const ringColor = document.getElementById("wcRingColor")?.value || "#22c55e";
     localStorage.setItem("wpk_last_ip", ip);
+    localStorage.setItem("wpk_wc_specie", specie);
+    const retryBtn = document.getElementById("wcRetryBtn");
+    if (retryBtn) retryBtn.hidden = true;
     try {
       setWcStatus(`Connecting to ws://${ip}:47851/ws ...`);
       ws = new WebSocket(`ws://${ip}:47851/ws`);
@@ -2055,7 +2068,7 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
         setWcStatus(`✅ Connected to ${ip}!`);
         if (pingBadge) { pingBadge.hidden = false; pingBadge.textContent = "🟢 LAN <10ms"; }
         try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
-        sendJson({ type: "JOIN_ARENA", playerId: pid, playerName: name, specie, element: elemMap[specie] || "electric" });
+        sendJson({ type: "JOIN_ARENA", playerId: pid, playerName: name, specie, element: elemMap[specie] || "electric", ringColor });
       };
       ws.onmessage = (ev) => {
         try {
@@ -2081,6 +2094,8 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
         setWcStatus(currentLang === "en" ? "Disconnected." : "Desconectado.");
       };
       ws.onerror = () => {
+        const rb = document.getElementById("wcRetryBtn");
+        if (rb) rb.hidden = false;
         setWcStatus(currentLang === "en" ? "⚠️ Could not reach ws://" + ip + ":47851 (use same Wi-Fi)." : "⚠️ No se pudo conectar a ws://" + ip + ":47851 (usa la misma Wi-Fi).");
       };
     } catch (err) {
@@ -2477,4 +2492,28 @@ if (new URLSearchParams(window.location.search).get("sp")) {
 if (navigator.connection && ["slow-2g", "2g"].includes(navigator.connection.effectiveType)) {
   const vs = document.getElementById("videoSummary");
   if (vs) vs.textContent = "⚠️ Slow connection detected — videos stream on Play.";
+}
+
+document.getElementById("clearFavsBtn")?.addEventListener("click", () => {
+  favSpecies.clear();
+  localStorage.setItem("wpk_favs", "[]");
+  renderPokedex();
+});
+
+document.getElementById("wcRetryBtn")?.addEventListener("click", () => {
+  document.getElementById("wcConnectBtn")?.click();
+});
+
+let vidLangOverride = null;
+document.getElementById("vidLangBtn")?.addEventListener("click", (e) => {
+  vidLangOverride = (vidLangOverride || (currentLang === "es" ? "es" : "en")) === "en" ? "es" : "en";
+  e.target.textContent = `🎬 Audio: ${vidLangOverride.toUpperCase()}`;
+  const vid = document.getElementById("promoVideoPlayer");
+  if (vid) vid.src = `${CDN_BASE}/download/promo_${currentVideo}_${vidLangOverride}.mp4`;
+});
+
+const savedWcSp = localStorage.getItem("wpk_wc_specie");
+if (savedWcSp) {
+  const wcSel = document.getElementById("wcSpecie");
+  if (wcSel) wcSel.value = savedWcSp;
 }
