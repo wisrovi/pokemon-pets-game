@@ -6,3 +6,8 @@ workers_dev = true
 [[r2_buckets]]
 binding = "RELEASES"
 bucket_name = "wpokemon-kids-releases"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wpokemon-kids-web-db"
+database_id = "0f766d3f-973b-4c51-997d-ad317e12d355"
