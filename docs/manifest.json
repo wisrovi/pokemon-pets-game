@@ -1,0 +1,16 @@
+{
+  "name": "wPokemon Kids Arena",
+  "short_name": "wPokemon Kids",
+  "description": "Your phone is the controller, your screen is the arena!",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#facc15",
+  "icons": [
+    {
+      "src": "assets/icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
