@@ -32,6 +32,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
@@ -299,7 +300,12 @@ a { color: inherit; text-decoration: none; }
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 12px; max-width: 920px; margin: 0 auto 14px;
 }
-.mini-heroes, .mini-toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+.mini-heroes, .mini-toggles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mini-trainer-input {
+  background: var(--surface); color: var(--text); border: 1.5px solid var(--border);
+  border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.85rem; width: 128px; outline: none;
+}
+.mini-trainer-input:focus { border-color: var(--gold); }
 .pokedex-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 28px 0 18px; }
 .pokedex-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 14px;
@@ -340,6 +346,12 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px;
   font-weight: 700; font-size: 0.92rem;
 }
+.hof-row.hof-me { border-color: var(--gold); box-shadow: 0 0 12px rgba(250, 204, 21, 0.25); }
+.wc-qr-box {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-size: 0.78rem; font-weight: 700; color: var(--muted);
+}
+.wc-qr-box img { border-radius: 10px; background: #fff; padding: 4px; border: 1px solid var(--border); }
 .wc-setup { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .wc-setup input, .wc-setup select {
   background: var(--bg); color: var(--text); border: 1.5px solid var(--border);
