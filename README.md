@@ -32,7 +32,7 @@ flowchart LR
 
 ## Highlights
 - **Kid-Friendly UX (Ages 5–6+):** Animated arcade splash, zero-reading element emoji cards, `🎲` random name generator, contextual `⚔ ATACAR` ↔ `⛏ CURAR / EVOL. / FURIA` button, pulsing `⚡ ¡SÚPER!`, and 3-star victory celebration.
-- **Minicasa, Boss & Color Mounds:** The Boss rests inside its `wPokemon-Kids` Minicasa. Making noise wakes it up; digging green (heal), brown (evolution/fury), or red (special/evolution) mounds gives rewards, while the Boss grows with Red Mushrooms and unleashes Fire Flower powerups — returning home to sleep once the battle ends!
+- **Minicasa, Random Evolving Boss & 4 Color Mounds:** A random unique Boss (never duplicating connected players) rests inside its `wPokemon-Kids` Minicasa. Waking it starts the fight **in-place** without teleporting players, scaling Boss HP (`550 + 320 * players`) for 4+ kids. Players dig green (heal), brown (fury), or red (evolution) mounds, while the Boss digs its exclusive **4th purple/gold mound (`boss_evo`)** to evolve mid-fight — and returns home to sleep once the battle ends!
 - **3-Phone Hotspot Mode (No PC Required):** Share Wi-Fi Hotspot from a 3rd phone and tap **`📱 USAR ESTE MÓVIL COMO ARENA`** to host the live arena directly on mobile.
 - **Cloudflare CDN + Marketing Portal:** Static marketing site on Cloudflare Workers/Pages (`web/`) + R2 binary distribution (`cloudflare-cdn/`).
 
