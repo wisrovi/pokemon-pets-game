@@ -103,6 +103,14 @@ type BossView struct {
 	ActionText  string  `json:"actionText,omitempty"`
 }
 
+type MoundView struct {
+	ID      string  `json:"id"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Shiny   bool    `json:"shiny"`
+	Digging bool    `json:"digging"`
+}
+
 type HouseView struct {
 	X        float64 `json:"x"`
 	Y        float64 `json:"y"`
@@ -124,6 +132,7 @@ type ArenaSnapshot struct {
 	ScreenShake   float64          `json:"screenShake"`
 	MagnetActive  bool             `json:"magnetActive"`
 	House         *HouseView       `json:"house,omitempty"`
+	Mounds        []MoundView      `json:"mounds,omitempty"`
 	Boss          *BossView        `json:"boss,omitempty"`
 	Players       []PlayerView     `json:"players"`
 	Projectiles   []ProjectileView `json:"projectiles"`
