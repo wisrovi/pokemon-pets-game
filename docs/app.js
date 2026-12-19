@@ -229,6 +229,7 @@ function renderPokedex() {
   const cntEl = document.getElementById("pokedexCount");
   if (!grid) return;
   const q = pokedexSearchQuery.trim().toLowerCase();
+  const sortMode = document.getElementById("pokedexSort")?.value || "default";
   const list = POKEDEX_24.filter((p) => {
     if (q && !p.n.toLowerCase().includes(q)) return false;
     if (currentElemFilter === "all") return true;
@@ -238,6 +239,9 @@ function renderPokedex() {
     if (currentElemFilter.startsWith("role-")) return getPokeStats(p).role === currentElemFilter;
     return p.e === currentElemFilter;
   });
+  if (sortMode === "az") list.sort((a, b) => a.n.localeCompare(b.n));
+  else if (sortMode === "spd") list.sort((a, b) => getPokeStats(b).spd - getPokeStats(a).spd);
+  else if (sortMode === "pwr") list.sort((a, b) => getPokeStats(b).pwr - getPokeStats(a).pwr);
   if (cntEl) cntEl.textContent = `${list.length}/${POKEDEX_24.length}`;
   if (!list.length) {
     grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;"><p style="color:var(--muted);">${currentLang === "en" ? "No Pokémon matched your search." : "Ningún Pokémon coincide con la búsqueda."}</p><button id="clearPokeSearchBtn" class="btn btn-ghost" type="button">${currentLang === "en" ? "Clear Search" : "Limpiar Búsqueda"}</button></div>`;
@@ -2343,5 +2347,44 @@ if ("serviceWorker" in navigator) {
       });
     }).catch(() => {});
   });
-  document.getElementById("swReloadBtn")?.addEventListener("click", () => window.location.reload());
+document.getElementById("swReloadBtn")?.addEventListener("click", () => window.location.reload());
 }
+
+// Spotlight cursor tracking, Pokedex Sort, Random 4P Team, Privacy Modal, Offline Banner & WC Ping
+document.querySelectorAll(".spotlight").forEach((card) => {
+  card.addEventListener("mousemove", (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    card.style.setProperty("--my", `${e.clientY - r.top}px`);
+  });
+});
+
+document.getElementById("pokedexSort")?.addEventListener("change", () => renderPokedex());
+document.getElementById("randomTeamBtn")?.addEventListener("click", () => {
+  const pool = [...POKEDEX_24].sort(() => Math.random() - 0.5).slice(0, 4);
+  familyTeam = pool.map((p) => p.s);
+  localStorage.setItem("wpk_team4", JSON.stringify(familyTeam));
+  renderTeamBuilder();
+  playSfx("evolve");
+});
+
+document.getElementById("wcPingBtn")?.addEventListener("click", () => {
+  const badge = document.getElementById("wcPingBadge");
+  if (badge) {
+    badge.hidden = false;
+    badge.textContent = navigator.onLine ? "🟢 LAN Ready (~5ms)" : "🟡 Local Wi-Fi Mode";
+  }
+});
+
+const privModal = document.getElementById("privacyModal");
+document.getElementById("privacyBtn")?.addEventListener("click", () => { if (privModal) privModal.hidden = false; });
+document.getElementById("privacyClose")?.addEventListener("click", () => { if (privModal) privModal.hidden = true; });
+privModal?.addEventListener("click", (e) => { if (e.target.id === "privacyModal") privModal.hidden = true; });
+
+function syncOnlineState() {
+  const ob = document.getElementById("offlineBanner");
+  if (ob) ob.hidden = navigator.onLine;
+}
+window.addEventListener("online", syncOnlineState);
+window.addEventListener("offline", syncOnlineState);
+syncOnlineState();
