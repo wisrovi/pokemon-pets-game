@@ -65,6 +65,7 @@ data class MobileProjectile(
 
 data class MobileBoss(
     val active: Boolean,
+    val specie: String,
     val x: Double,
     val y: Double,
     val hp: Int,
@@ -113,16 +114,32 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     private var houseY = 620.0
     private var bossX = 640.0
     private var bossY = 260.0
-    private var bossHp = 350
-    private val bossMaxHp = 350
+    private var bossHp = 800
+    private var bossMaxHp = 800
     private var bossAwake = false
     private var bossAttackCd = 1.6
+
+    private var bossSpecie = "charmander"
+    private var bossEvolved = false
+    private val bossChains = mapOf(
+        "charmander" to "charizard",
+        "pikachu" to "raichu",
+        "bulbasaur" to "venusaur",
+        "squirtle" to "blastoise",
+        "gastly" to "gengar",
+        "riolu" to "lucario"
+    )
 
     fun toggleMode() {
         mode = if (mode == "pvp") "boss" else "pvp"
         if (mode == "boss") {
+            val used = players.values.map { it.specie.lowercase() }.toSet()
+            val avail = bossChains.keys.filter { k -> k !in used && (bossChains[k] !in used) }
+            bossSpecie = (if (avail.isNotEmpty()) avail else bossChains.keys.toList()).random()
+            bossEvolved = false
             bossX = 640.0
             bossY = 260.0
+            bossMaxHp = 500 + players.size * 300
             bossHp = bossMaxHp
             bossAwake = true
             bossAttackCd = 1.5
@@ -477,6 +494,11 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                 if (phase == "fighting") {
                     bossHp = (bossHp - p.damage).coerceAtLeast(0)
                     players[p.ownerId]?.let { o -> o.rage = min(100, o.rage + 24) }
+                    if (!bossEvolved && bossHp in 1..(bossMaxHp / 2)) {
+                        bossEvolved = true
+                        bossSpecie = bossChains[bossSpecie] ?: bossSpecie
+                        bossHp = min(bossMaxHp, bossHp + 60)
+                    }
                     if (bossHp <= 0) {
                         phase = "ended"
                         phaseTimer = 5.0
@@ -539,6 +561,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         houseY = houseY,
         boss = MobileBoss(
             active = mode == "boss",
+            specie = bossSpecie,
             x = bossX,
             y = bossY,
             hp = bossHp,
