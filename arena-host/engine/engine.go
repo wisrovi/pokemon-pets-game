@@ -1,0 +1,923 @@
+package engine
+
+import (
+	"fmt"
+	"math"
+	"math/rand"
+	"sort"
+	"strings"
+	"sync"
+	"wpokemon-kids-arena/types"
+)
+
+const (
+	moveSpeed          = 265.0
+	playerRadius       = 30.0
+	basicAttackCD      = 0.35
+	roundDurationSec   = 90.0
+	countdownDuration  = 3.0
+	endedDuration      = 5.0
+	respawnDuration    = 2.5
+	pickupInterval     = 11.0
+	maxPickups         = 3
+	magnetRadius       = 330.0
+	magnetIdleSec      = 4.0
+	magnetForce        = 210.0
+	wallDamageInterval = 0.45
+	wallContactDamage  = 8
+)
+
+type fighter struct {
+	id             string
+	name           string
+	specie         string
+	element        string
+	x, y           float64
+	vx, vy         float64
+	facingX        float64
+	facingY        float64
+	inputX         float64
+	inputY         float64
+	hp             int
+	maxHP          int
+	hearts         int
+	maxHearts      int
+	rage           int
+	state          string // idle, active, respawning, ko
+	shieldTimer    float64
+	slowTimer      float64
+	burnTimer      float64
+	burnTickTimer  float64
+	stunTimer      float64
+	attackCD       float64
+	hitFlashTimer  float64
+	respawnTimer   float64
+	wallCD         float64
+	idleCombatSec  float64
+	magnetPulled   bool
+	kills          int
+	damageDealt    int
+	lastHitBy      string
+	colorIndex     int
+}
+
+type projectile struct {
+	id         string
+	ownerID    string
+	element    string
+	x, y       float64
+	vx, vy     float64
+	radius     float64
+	damage     int
+	knockback  float64
+	life       float64
+	isUltimate bool
+}
+
+type pickup struct {
+	id   string
+	kind string // berry, rage_orb, shield_star
+	x, y float64
+	life float64
+}
+
+type ArenaEngine struct {
+	mu           sync.Mutex
+	hostName     string
+	players      map[string]*fighter
+	playerOrder  []string
+	projectiles  []*projectile
+	pickups      []*pickup
+	events       []types.ArenaEvent
+	nextEventID  int64
+	nextProjID   int64
+	nextPickupID int64
+	phase        string // warm_up, countdown, fighting, ended
+	phaseTimer   float64
+	pickupTimer  float64
+	screenShake  float64
+	winnerID     string
+	winnerName   string
+	winnerSpecie string
+	matchNumber  int
+	rng          *rand.Rand
+}
+
+func NewArenaEngine(hostName string) *ArenaEngine {
+	if strings.TrimSpace(hostName) == "" {
+		hostName = "wPokemon Kids Arena"
+	}
+	return &ArenaEngine{
+		hostName: hostName,
+		players:  make(map[string]*fighter),
+		phase:    "warm_up",
+		rng:      rand.New(rand.NewSource(42)),
+	}
+}
+
+func (e *ArenaEngine) emit(kind, text, element string, x, y float64, val int) {
+	e.nextEventID++
+	e.events = append(e.events, types.ArenaEvent{
+		ID:      e.nextEventID,
+		Kind:    kind,
+		Text:    text,
+		Element: element,
+		X:       x,
+		Y:       y,
+		Value:   val,
+	})
+	if len(e.events) > 40 {
+		e.events = e.events[len(e.events)-40:]
+	}
+}
+
+func (e *ArenaEngine) spawnPosition(idx, total int) (float64, float64) {
+	slots := max(6, total)
+	cx := types.ArenaWidth / 2
+	cy := types.ArenaHeight / 2
+	angle := (2 * math.Pi * float64(idx%slots)) / float64(slots)
+	rx := 250.0
+	ry := 170.0
+	return cx + math.Cos(angle)*rx, cy + math.Sin(angle)*ry
+}
+
+func normalizeElement(el string) string {
+	clean := strings.ToLower(strings.TrimSpace(el))
+	switch clean {
+	case "fire", "water", "grass", "electric", "ice", "psychic", "dragon", "dark", "fighting", "normal":
+		return clean
+	default:
+		return "electric"
+	}
+}
+
+// JoinPlayer adds or updates a player in the arena.
+func (e *ArenaEngine) JoinPlayer(id, name, specie, element string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if strings.TrimSpace(id) == "" {
+		return
+	}
+	if strings.TrimSpace(name) == "" {
+		name = "Player"
+	}
+	if strings.TrimSpace(specie) == "" {
+		specie = "pikachu"
+	}
+	el := normalizeElement(element)
+
+	if f, exists := e.players[id]; exists {
+		f.name = name
+		f.specie = strings.ToLower(strings.TrimSpace(specie))
+		f.element = el
+		if f.state == "ko" && e.phase == "warm_up" {
+			f.state = "idle"
+			f.hp = f.maxHP
+			f.hearts = f.maxHearts
+		}
+		return
+	}
+
+	idx := len(e.playerOrder)
+	x, y := e.spawnPosition(idx, idx+1)
+	state := "idle"
+	shield := 0.0
+	if e.phase == "fighting" {
+		state = "active"
+		shield = 2.5 // drop-in entry shield
+	}
+	f := &fighter{
+		id:         id,
+		name:       name,
+		specie:     strings.ToLower(strings.TrimSpace(specie)),
+		element:    el,
+		x:          x,
+		y:          y,
+		facingX:    1,
+		facingY:    0,
+		hp:         100,
+		maxHP:      100,
+		hearts:     3,
+		maxHearts:  3,
+		state:      state,
+		shieldTimer: shield,
+		colorIndex: idx % 8,
+	}
+	e.players[id] = f
+	e.playerOrder = append(e.playerOrder, id)
+	e.emit("spawn", name+" joined!", el, x, y, 0)
+
+	if e.phase == "warm_up" && len(e.players) >= 2 {
+		e.startCountdownLocked()
+	}
+}
+
+func (e *ArenaEngine) LeavePlayer(id string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, ok := e.players[id]; !ok {
+		return
+	}
+	delete(e.players, id)
+	filtered := e.playerOrder[:0]
+	for _, pid := range e.playerOrder {
+		if pid != id {
+			filtered = append(filtered, pid)
+		}
+	}
+	e.playerOrder = filtered
+	if len(e.players) < 2 && (e.phase == "countdown" || e.phase == "fighting") {
+		e.phase = "warm_up"
+		e.phaseTimer = 0
+	}
+}
+
+func (e *ArenaEngine) SetMoveInput(id string, dx, dy float64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	f, ok := e.players[id]
+	if !ok {
+		return
+	}
+	if math.IsNaN(dx) || math.IsInf(dx, 0) {
+		dx = 0
+	}
+	if math.IsNaN(dy) || math.IsInf(dy, 0) {
+		dy = 0
+	}
+	mag := math.Hypot(dx, dy)
+	if mag > 1.0 {
+		dx /= mag
+		dy /= mag
+	}
+	if mag > 0.12 {
+		f.inputX = dx
+		f.inputY = dy
+		f.facingX = dx / mag
+		f.facingY = dy / mag
+		if f.state == "idle" {
+			f.state = "active"
+		}
+	} else {
+		f.inputX = 0
+		f.inputY = 0
+	}
+}
+
+func (e *ArenaEngine) TriggerAttack(id string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	f, ok := e.players[id]
+	if !ok || f.state == "ko" || f.state == "respawning" || f.stunTimer > 0 || f.attackCD > 0 {
+		return false
+	}
+	if e.phase == "countdown" || e.phase == "ended" {
+		return false
+	}
+	if f.state == "idle" {
+		f.state = "active"
+	}
+	f.attackCD = basicAttackCD
+	f.idleCombatSec = 0
+
+	dirX, dirY := e.aimAssistLocked(f, 480.0, 35.0)
+	speed := 520.0
+	dmg := 14
+	rad := 14.0
+	kb := 160.0
+	switch f.element {
+	case "electric":
+		speed = 660.0
+		dmg = 13
+	case "fire":
+		speed = 500.0
+		dmg = 14
+	case "water":
+		rad = 18.0
+		kb = 250.0
+	case "grass":
+		speed = 560.0
+		dmg = 12
+	case "dragon", "fighting":
+		speed = 440.0
+		rad = 22.0
+		dmg = 17
+		kb = 220.0
+	}
+
+	e.nextProjID++
+	e.projectiles = append(e.projectiles, &projectile{
+		id:        fmt.Sprintf("p%d", e.nextProjID),
+		ownerID:   f.id,
+		element:   f.element,
+		x:         f.x + dirX*(playerRadius+8),
+		y:         f.y + dirY*(playerRadius+8),
+		vx:        dirX * speed,
+		vy:        dirY * speed,
+		radius:    rad,
+		damage:    dmg,
+		knockback: kb,
+		life:      1.3,
+	})
+	return true
+}
+
+func (e *ArenaEngine) TriggerUltimate(id string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	f, ok := e.players[id]
+	if !ok || f.state == "ko" || f.state == "respawning" || f.rage < 100 {
+		return false
+	}
+	if e.phase == "countdown" || e.phase == "ended" {
+		return false
+	}
+	f.rage = 0
+	f.idleCombatSec = 0
+	e.screenShake = 0.35
+
+	dirX, dirY := e.aimAssistLocked(f, 650.0, 50.0)
+	e.nextProjID++
+	e.projectiles = append(e.projectiles, &projectile{
+		id:         fmt.Sprintf("u%d", e.nextProjID),
+		ownerID:    f.id,
+		element:    f.element,
+		x:          f.x + dirX*(playerRadius+14),
+		y:          f.y + dirY*(playerRadius+14),
+		vx:         dirX * 620.0,
+		vy:         dirY * 620.0,
+		radius:     34.0,
+		damage:     38,
+		knockback:  340.0,
+		life:       1.6,
+		isUltimate: true,
+	})
+	e.emit("ultimate", f.name+" ULTRA!", f.element, f.x, f.y-30, 38)
+	return true
+}
+
+func (e *ArenaEngine) aimAssistLocked(f *fighter, maxDist, maxAngleDeg float64) (float64, float64) {
+	fx, fy := f.facingX, f.facingY
+	if math.Hypot(fx, fy) < 0.01 {
+		fx, fy = 1, 0
+	}
+	cosLimit := math.Cos(maxAngleDeg * math.Pi / 180.0)
+	bestDist := maxDist
+	bestX, bestY := fx, fy
+
+	for _, other := range e.players {
+		if other.id == f.id || other.state == "ko" || other.state == "respawning" {
+			continue
+		}
+		dx := other.x - f.x
+		dy := other.y - f.y
+		d := math.Hypot(dx, dy)
+		if d < 1 || d > bestDist {
+			continue
+		}
+		nx, ny := dx/d, dy/d
+		dot := nx*fx + ny*fy
+		if dot >= cosLimit {
+			bestDist = d
+			bestX, bestY = nx, ny
+		}
+	}
+	return bestX, bestY
+}
+
+func (e *ArenaEngine) startCountdownLocked() {
+	e.phase = "countdown"
+	e.phaseTimer = countdownDuration
+	e.winnerID = ""
+	e.winnerName = ""
+	e.winnerSpecie = ""
+	e.projectiles = nil
+	e.pickups = nil
+	n := len(e.playerOrder)
+	for i, pid := range e.playerOrder {
+		f := e.players[pid]
+		f.x, f.y = e.spawnPosition(i, n)
+		f.vx, f.vy = 0, 0
+		f.hp = f.maxHP
+		f.hearts = f.maxHearts
+		f.rage = 0
+		f.state = "idle"
+		f.shieldTimer = 0
+		f.slowTimer = 0
+		f.burnTimer = 0
+		f.stunTimer = 0
+		f.idleCombatSec = 0
+		f.kills = 0
+		f.damageDealt = 0
+	}
+	e.emit("countdown", "3..2..1!", "electric", types.ArenaWidth/2, types.ArenaHeight/2, 3)
+}
+
+func (e *ArenaEngine) Step(dt float64) {
+	if dt <= 0 {
+		return
+	}
+	if dt > 0.1 {
+		dt = 0.1
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if e.screenShake > 0 {
+		e.screenShake -= dt
+		if e.screenShake < 0 {
+			e.screenShake = 0
+		}
+	}
+
+	switch e.phase {
+	case "warm_up":
+		if len(e.players) >= 2 {
+			e.startCountdownLocked()
+		}
+	case "countdown":
+		e.phaseTimer -= dt
+		if e.phaseTimer <= 0 {
+			e.phase = "fighting"
+			e.phaseTimer = roundDurationSec
+			e.pickupTimer = 5.0
+			e.matchNumber++
+			for _, f := range e.players {
+				f.state = "active"
+			}
+			e.emit("countdown", "FIGHT!", "fire", types.ArenaWidth/2, types.ArenaHeight/2, 0)
+		}
+		return
+	case "ended":
+		e.phaseTimer -= dt
+		if e.phaseTimer <= 0 {
+			if len(e.players) >= 2 {
+				e.startCountdownLocked()
+			} else {
+				e.phase = "warm_up"
+				for _, f := range e.players {
+					f.state = "idle"
+					f.hp = f.maxHP
+					f.hearts = f.maxHearts
+					f.rage = 0
+				}
+			}
+		}
+		return
+	case "fighting":
+		e.phaseTimer -= dt
+		e.pickupTimer -= dt
+		if e.pickupTimer <= 0 {
+			e.pickupTimer = pickupInterval
+			e.spawnPickupLocked()
+		}
+	}
+
+	e.stepFightersLocked(dt)
+	e.stepProjectilesLocked(dt)
+	e.stepPickupsLocked(dt)
+
+	if e.phase == "fighting" {
+		e.checkMatchEndLocked()
+	}
+}
+
+func (e *ArenaEngine) spawnPickupLocked() {
+	if len(e.pickups) >= maxPickups {
+		return
+	}
+	kinds := []string{"berry", "rage_orb", "shield_star"}
+	kind := kinds[e.rng.Intn(len(kinds))]
+	px := types.WallMargin + 120 + e.rng.Float64()*(types.ArenaWidth-2*(types.WallMargin+120))
+	py := types.WallMargin + 90 + e.rng.Float64()*(types.ArenaHeight-2*(types.WallMargin+90))
+	e.nextPickupID++
+	e.pickups = append(e.pickups, &pickup{
+		id:   fmt.Sprintf("pk%d", e.nextPickupID),
+		kind: kind,
+		x:    px,
+		y:    py,
+		life: 16.0,
+	})
+}
+
+func (e *ArenaEngine) stepFightersLocked(dt float64) {
+	cx := types.ArenaWidth / 2
+	cy := types.ArenaHeight / 2
+
+	for _, f := range e.players {
+		if f.attackCD > 0 {
+			f.attackCD -= dt
+		}
+		if f.hitFlashTimer > 0 {
+			f.hitFlashTimer -= dt
+		}
+		if f.shieldTimer > 0 {
+			f.shieldTimer -= dt
+		}
+		if f.slowTimer > 0 {
+			f.slowTimer -= dt
+		}
+		if f.stunTimer > 0 {
+			f.stunTimer -= dt
+		}
+		if f.wallCD > 0 {
+			f.wallCD -= dt
+		}
+
+		if f.state == "ko" {
+			continue
+		}
+		if f.state == "respawning" {
+			f.respawnTimer -= dt
+			if f.respawnTimer <= 0 {
+				f.state = "active"
+				f.hp = f.maxHP
+				f.shieldTimer = 2.0
+				f.x, f.y = e.spawnPosition(f.colorIndex, max(2, len(e.players)))
+				f.vx, f.vy = 0, 0
+				e.emit("spawn", f.name+" back!", f.element, f.x, f.y, 0)
+			}
+			continue
+		}
+
+		// Burn DoT
+		if f.burnTimer > 0 {
+			f.burnTimer -= dt
+			f.burnTickTimer -= dt
+			if f.burnTickTimer <= 0 {
+				f.burnTickTimer = 0.5
+				e.applyDamageLocked(f, "", "fire", 3, 0, 0, false)
+			}
+		}
+
+		spd := moveSpeed
+		if f.slowTimer > 0 {
+			spd *= 0.65
+		}
+		if f.stunTimer > 0 {
+			spd = 0
+		}
+
+		// Apply joystick velocity + decay knockback
+		f.vx = f.vx*0.85 + f.inputX*spd*0.15*4.0
+		if math.Hypot(f.inputX, f.inputY) > 0.05 && f.stunTimer <= 0 {
+			f.vx = f.inputX*spd + f.vx*0.25
+			f.vy = f.inputY*spd + f.vy*0.25
+		} else {
+			f.vx *= 0.86
+			f.vy *= 0.86
+		}
+
+		// Anti-stalling Center Gravity Magnet
+		f.idleCombatSec += dt
+		distCenter := math.Hypot(f.x-cx, f.y-cy)
+		f.magnetPulled = false
+		if e.phase == "fighting" && distCenter > magnetRadius && f.idleCombatSec >= magnetIdleSec {
+			f.magnetPulled = true
+			nx := (cx - f.x) / distCenter
+			ny := (cy - f.y) / distCenter
+			f.vx += nx * magnetForce * dt * 3.0
+			f.vy += ny * magnetForce * dt * 3.0
+		}
+
+		f.x += f.vx * dt
+		f.y += f.vy * dt
+
+		// Virtual Walls: clamp + contact damage
+		hitWall := false
+		minX := types.WallMargin + playerRadius
+		maxX := types.ArenaWidth - types.WallMargin - playerRadius
+		minY := types.WallMargin + playerRadius
+		maxY := types.ArenaHeight - types.WallMargin - playerRadius
+
+		if f.x < minX {
+			f.x = minX
+			f.vx = math.Abs(f.vx)*0.5 + 90
+			hitWall = true
+		} else if f.x > maxX {
+			f.x = maxX
+			f.vx = -math.Abs(f.vx)*0.5 - 90
+			hitWall = true
+		}
+		if f.y < minY {
+			f.y = minY
+			f.vy = math.Abs(f.vy)*0.5 + 90
+			hitWall = true
+		} else if f.y > maxY {
+			f.y = maxY
+			f.vy = -math.Abs(f.vy)*0.5 - 90
+			hitWall = true
+		}
+
+		if hitWall && e.phase == "fighting" && f.wallCD <= 0 {
+			f.wallCD = wallDamageInterval
+			e.emit("wall_hit", "WALL!", "fire", f.x, f.y, wallContactDamage)
+			e.applyDamageLocked(f, "", "fire", wallContactDamage, 0, 0, false)
+		}
+	}
+
+	// Soft body separation between fighters
+	ids := e.playerOrder
+	for i := 0; i < len(ids); i++ {
+		a := e.players[ids[i]]
+		if a == nil || a.state == "ko" || a.state == "respawning" {
+			continue
+		}
+		for j := i + 1; j < len(ids); j++ {
+			b := e.players[ids[j]]
+			if b == nil || b.state == "ko" || b.state == "respawning" {
+				continue
+			}
+			dx := b.x - a.x
+			dy := b.y - a.y
+			d := math.Hypot(dx, dy)
+			minSep := playerRadius * 1.8
+			if d <= 0.01 {
+				a.x -= 12
+				b.x += 12
+			} else if d < minSep {
+				push := (minSep - d) * 0.5
+				nx, ny := dx/d, dy/d
+				a.x -= nx * push
+				a.y -= ny * push
+				b.x += nx * push
+				b.y += ny * push
+			}
+		}
+	}
+}
+
+func (e *ArenaEngine) stepProjectilesLocked(dt float64) {
+	kept := e.projectiles[:0]
+	for _, p := range e.projectiles {
+		p.x += p.vx * dt
+		p.y += p.vy * dt
+		p.life -= dt
+		if p.life <= 0 || p.x < 0 || p.x > types.ArenaWidth || p.y < 0 || p.y > types.ArenaHeight {
+			continue
+		}
+
+		hit := false
+		for _, target := range e.players {
+			if target.id == p.ownerID || target.state == "ko" || target.state == "respawning" {
+				continue
+			}
+			if math.Hypot(target.x-p.x, target.y-p.y) <= playerRadius+p.radius {
+				hit = true
+				speed := math.Hypot(p.vx, p.vy)
+				kx, ky := 0.0, 0.0
+				if speed > 1 {
+					kx = (p.vx / speed) * p.knockback
+					ky = (p.vy / speed) * p.knockback
+				}
+				e.applyDamageLocked(target, p.ownerID, p.element, p.damage, kx, ky, p.isUltimate)
+				if owner, ok := e.players[p.ownerID]; ok {
+					owner.idleCombatSec = 0
+					if !p.isUltimate {
+						owner.rage = min(100, owner.rage+24)
+					}
+					if p.element == "grass" {
+						owner.hp = min(owner.maxHP, owner.hp+4)
+					}
+				}
+				if p.element == "fire" {
+					target.burnTimer = 1.5
+				} else if p.element == "ice" {
+					target.slowTimer = 1.5
+				} else if p.element == "electric" {
+					target.stunTimer = 0.2
+				}
+				break
+			}
+		}
+		if !hit || p.isUltimate {
+			kept = append(kept, p)
+		}
+	}
+	e.projectiles = kept
+}
+
+func (e *ArenaEngine) applyDamageLocked(target *fighter, attackerID, element string, dmg int, kx, ky float64, isUlt bool) {
+	if target.shieldTimer > 0 {
+		e.emit("damage", "SHIELD!", element, target.x, target.y-24, 0)
+		return
+	}
+	if e.phase == "warm_up" {
+		// Warm-up allows playful hits with knockback & rage, no HP loss
+		target.vx += kx
+		target.vy += ky
+		target.hitFlashTimer = 0.15
+		e.emit("damage", "PRACTICE", element, target.x, target.y-24, 0)
+		return
+	}
+
+	target.hp -= dmg
+	target.vx += kx
+	target.vy += ky
+	target.hitFlashTimer = 0.18
+	target.idleCombatSec = 0
+	target.rage = min(100, target.rage+8)
+	if attackerID != "" {
+		target.lastHitBy = attackerID
+		if atk, ok := e.players[attackerID]; ok {
+			atk.damageDealt += dmg
+		}
+	}
+	label := fmt.Sprintf("-%d", dmg)
+	if isUlt {
+		label = fmt.Sprintf("-%d!!", dmg)
+	}
+	e.emit("damage", label, element, target.x, target.y-28, dmg)
+
+	if target.hp <= 0 {
+		target.hp = 0
+		target.hearts--
+		if killerID := target.lastHitBy; killerID != "" {
+			if killer, ok := e.players[killerID]; ok {
+				killer.kills++
+			}
+		}
+		if target.hearts <= 0 {
+			target.state = "ko"
+			e.emit("ko", target.name+" KO!", element, target.x, target.y, 0)
+		} else {
+			target.state = "respawning"
+			target.respawnTimer = respawnDuration
+			e.emit("ko", fmt.Sprintf("%s ♥%d", target.name, target.hearts), element, target.x, target.y, target.hearts)
+		}
+	}
+}
+
+func (e *ArenaEngine) stepPickupsLocked(dt float64) {
+	kept := e.pickups[:0]
+	for _, pk := range e.pickups {
+		pk.life -= dt
+		if pk.life <= 0 {
+			continue
+		}
+		picked := false
+		for _, f := range e.players {
+			if f.state == "ko" || f.state == "respawning" {
+				continue
+			}
+			if math.Hypot(f.x-pk.x, f.y-pk.y) <= playerRadius+22 {
+				picked = true
+				switch pk.kind {
+				case "berry":
+					f.hp = min(f.maxHP, f.hp+30)
+					e.emit("pickup", "+30 HP", "grass", pk.x, pk.y, 30)
+				case "rage_orb":
+					f.rage = min(100, f.rage+45)
+					e.emit("pickup", "+FURY!", "electric", pk.x, pk.y, 45)
+				case "shield_star":
+					f.shieldTimer = 3.5
+					e.emit("pickup", "SHIELD!", "ice", pk.x, pk.y, 3)
+				}
+				break
+			}
+		}
+		if !picked {
+			kept = append(kept, pk)
+		}
+	}
+	e.pickups = kept
+}
+
+func (e *ArenaEngine) checkMatchEndLocked() {
+	alive := make([]*fighter, 0, len(e.players))
+	for _, f := range e.players {
+		if f.state != "ko" {
+			alive = append(alive, f)
+		}
+	}
+	if len(e.players) >= 2 && len(alive) <= 1 {
+		var win *fighter
+		if len(alive) == 1 {
+			win = alive[0]
+		}
+		e.finishMatchLocked(win)
+		return
+	}
+	if e.phaseTimer <= 0 && len(alive) >= 1 {
+		sort.Slice(alive, func(i, j int) bool {
+			if alive[i].hearts != alive[j].hearts {
+				return alive[i].hearts > alive[j].hearts
+			}
+			if alive[i].hp != alive[j].hp {
+				return alive[i].hp > alive[j].hp
+			}
+			return alive[i].damageDealt > alive[j].damageDealt
+		})
+		e.finishMatchLocked(alive[0])
+	}
+}
+
+func (e *ArenaEngine) finishMatchLocked(win *fighter) {
+	e.phase = "ended"
+	e.phaseTimer = endedDuration
+	if win != nil {
+		e.winnerID = win.id
+		e.winnerName = win.name
+		e.winnerSpecie = win.specie
+		e.emit("match_end", win.name+" WINS!", win.element, types.ArenaWidth/2, types.ArenaHeight/2, 1)
+	} else {
+		e.emit("match_end", "DRAW!", "normal", types.ArenaWidth/2, types.ArenaHeight/2, 0)
+	}
+}
+
+func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	players := make([]types.PlayerView, 0, len(e.playerOrder))
+	magnetActive := false
+	for _, pid := range e.playerOrder {
+		f := e.players[pid]
+		if f.magnetPulled {
+			magnetActive = true
+		}
+		players = append(players, types.PlayerView{
+			ID:           f.id,
+			Name:         f.name,
+			Specie:       f.specie,
+			Element:      f.element,
+			X:            f.x,
+			Y:            f.y,
+			VX:           f.vx,
+			VY:           f.vy,
+			FacingX:      f.facingX,
+			FacingY:      f.facingY,
+			HP:           f.hp,
+			MaxHP:        f.maxHP,
+			Hearts:       f.hearts,
+			MaxHearts:    f.maxHearts,
+			Rage:         f.rage,
+			State:        f.state,
+			UltReady:     f.rage >= 100,
+			Shielded:     f.shieldTimer > 0,
+			Slowed:       f.slowTimer > 0,
+			Burned:       f.burnTimer > 0,
+			MagnetPulled: f.magnetPulled,
+			HitFlash:     f.hitFlashTimer > 0,
+			Kills:        f.kills,
+			DamageDealt:  f.damageDealt,
+			ColorIndex:   f.colorIndex,
+		})
+	}
+
+	projs := make([]types.ProjectileView, 0, len(e.projectiles))
+	for _, p := range e.projectiles {
+		projs = append(projs, types.ProjectileView{
+			ID:         p.id,
+			OwnerID:    p.ownerID,
+			Element:    p.element,
+			X:          p.x,
+			Y:          p.y,
+			VX:         p.vx,
+			VY:         p.vy,
+			Radius:     p.radius,
+			IsUltimate: p.isUltimate,
+		})
+	}
+
+	pks := make([]types.PickupView, 0, len(e.pickups))
+	for _, pk := range e.pickups {
+		pks = append(pks, types.PickupView{
+			ID:   pk.id,
+			Kind: pk.kind,
+			X:    pk.x,
+			Y:    pk.y,
+		})
+	}
+
+	evts := make([]types.ArenaEvent, len(e.events))
+	copy(evts, e.events)
+
+	timeLeft := 0
+	cdSec := 0
+	if e.phase == "fighting" {
+		timeLeft = int(math.Ceil(e.phaseTimer))
+	} else if e.phase == "countdown" {
+		cdSec = int(math.Ceil(e.phaseTimer))
+	}
+
+	return types.ArenaSnapshot{
+		Type:         "ARENA_STATE",
+		HostName:     e.hostName,
+		Phase:        e.phase,
+		TimeLeftSec:  timeLeft,
+		CountdownSec: cdSec,
+		WinnerID:     e.winnerID,
+		WinnerName:   e.winnerName,
+		WinnerSpecie: e.winnerSpecie,
+		ScreenShake:  e.screenShake,
+		MagnetActive: magnetActive,
+		Players:      players,
+		Projectiles:  projs,
+		Pickups:      pks,
+		RecentEvents: evts,
+		MatchNumber:  e.matchNumber,
+	}
+}
