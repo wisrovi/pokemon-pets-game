@@ -520,10 +520,10 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		}
 	}
 
-	// 5. Players (Normal size so they fit inside the Minicasa and are 5x smaller than Giant Mushroom Boss)
-	playerTargetPx := 36.0
+	// 5. Players (Normal size ~52px so they are clear for kids, fit in Minicasa, and are 5x smaller than Giant Mushroom Boss)
+	playerTargetPx := 52.0
 	if len(snap.Players) > 6 {
-		playerTargetPx = 30.0
+		playerTargetPx = 44.0
 	}
 	for _, pl := range snap.Players {
 		if pl.State == "ko" || pl.State == "respawning" {
@@ -538,8 +538,8 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 
 		// Ultimate ready golden aura
 		if pl.UltReady {
-			auraR := float32(24 + 4*math.Sin(g.elapsed*10))
-			vector.StrokeCircle(screen, px, py, auraR, 2.5, color.RGBA{250, 204, 21, 220}, true)
+			auraR := float32(32 + 5*math.Sin(g.elapsed*10))
+			vector.StrokeCircle(screen, px, py, auraR, 3.0, color.RGBA{250, 204, 21, 220}, true)
 		}
 
 		// Pick direction & frame
@@ -585,9 +585,9 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		}
 
 		// Kid-friendly HUD above sprite: Name + Hearts + HP + Rage
-		hudW := float32(96)
+		hudW := float32(100)
 		hudX := px - hudW/2
-		hudY := py - 52
+		hudY := py - 60
 		drawRoundedPill(screen, hudX, hudY, hudW, 20, color.RGBA{15, 23, 42, 210}, elementColor(pl.Element), 0, 0, false)
 		heartsStr := strings.Repeat("♥", max(0, pl.Hearts))
 		g.drawCenteredText(screen, fmt.Sprintf("%s %s", pl.Name, heartsStr), px, hudY+3, color.RGBA{255, 255, 255, 255})
@@ -618,7 +618,7 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 			if len(pFrames) > 0 {
 				pfrm := pFrames[int(g.elapsed*9)%len(pFrames)]
 				pfw, pfh := pfrm.Bounds().Dx(), pfrm.Bounds().Dy()
-				pScale := 26.0 / float64(max(1, pfw))
+				pScale := 34.0 / float64(max(1, pfw))
 				pop := &ebiten.DrawImageOptions{}
 				pop.GeoM.Scale(pScale, pScale)
 				pop.GeoM.Translate(float64(px)-float64(pfw)*pScale/2, float64(py)-float64(pfh)*pScale/2)
@@ -633,17 +633,17 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		if scaleMult < 1.0 {
 			scaleMult = 1.0
 		}
-		bossTargetPx := 36.0 * scaleMult
+		bossTargetPx := 52.0 * scaleMult
 
 		// Ground shadow when Boss jumps
 		shadowScale := float32(math.Max(0.45, 1.0-b.Z/350.0)) * float32(scaleMult)
-		vector.DrawFilledCircle(screen, bx, byGround+float32(14*scaleMult), 16*shadowScale, color.RGBA{15, 23, 42, 130}, true)
+		vector.DrawFilledCircle(screen, bx, byGround+float32(18*scaleMult), 20*shadowScale, color.RGBA{15, 23, 42, 130}, true)
 		if b.FlowerSec > 0 {
-			auraR := float32(22*scaleMult + 5*math.Sin(g.elapsed*12))
-			vector.StrokeCircle(screen, bx, by, auraR, 3.0, color.RGBA{249, 115, 22, 230}, true)
-			vector.StrokeCircle(screen, bx, by, auraR-5, 2.0, color.RGBA{250, 204, 21, 220}, true)
+			auraR := float32(30*scaleMult + 6*math.Sin(g.elapsed*12))
+			vector.StrokeCircle(screen, bx, by, auraR, 3.5, color.RGBA{249, 115, 22, 230}, true)
+			vector.StrokeCircle(screen, bx, by, auraR-6, 2.0, color.RGBA{250, 204, 21, 220}, true)
 		} else {
-			vector.StrokeCircle(screen, bx, by, float32(20*scaleMult), 2.0, color.RGBA{168, 85, 247, 170}, true)
+			vector.StrokeCircle(screen, bx, by, float32(28*scaleMult), 2.5, color.RGBA{168, 85, 247, 170}, true)
 		}
 
 		dir := dirDown
@@ -671,13 +671,13 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		}
 
 		if b.DiggingItem != "" {
-			drawMarioItem(screen, b.DiggingItem, bx, by-float32(22*scaleMult)-26, g.elapsed)
+			drawMarioItem(screen, b.DiggingItem, bx, by-float32(30*scaleMult)-28, g.elapsed)
 		}
 
 		// Boss HUD + HP Bar
 		bhw := float32(180)
 		bhx := bx - bhw/2
-		bhy := by - float32(22*scaleMult) - 34
+		bhy := by - float32(30*scaleMult) - 36
 		drawRoundedPill(screen, bhx, bhy, bhw, 22, color.RGBA{15, 23, 42, 225}, color.RGBA{168, 85, 247, 255}, 0, 0, false)
 		g.drawCenteredText(screen, fmt.Sprintf("👑 %s (%d/%d)", b.Name, b.HP, b.MaxHP), bx, bhy+4, color.RGBA{255, 255, 255, 255})
 		hpFrac := float32(b.HP) / float32(max(1, b.MaxHP))
