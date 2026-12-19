@@ -24,8 +24,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -83,6 +85,17 @@ private fun elemColor(elem: String): Color = when (elem.lowercase()) {
     else -> Color(0xFFE2E8F0)
 }
 
+private fun elemIcon(elem: String): String = when (elem.lowercase()) {
+    "fire" -> "🔥"
+    "water" -> "💧"
+    "grass" -> "🌿"
+    "electric" -> "⚡"
+    "ice" -> "❄️"
+    "dragon" -> "🐉"
+    "fighting" -> "🥊"
+    else -> "⭐"
+}
+
 @Composable
 private fun AnimatedArenaSprite(
     specie: String,
@@ -90,6 +103,7 @@ private fun AnimatedArenaSprite(
     facingY: Double,
     isMoving: Boolean,
     animTick: Int,
+    hitFlash: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -128,10 +142,12 @@ private fun AnimatedArenaSprite(
         }
         val row = framesByDir[dir]
         val frameIdx = if (isMoving && row.isNotEmpty()) animTick % row.size else 0
+        val tint = if (hitFlash) ColorFilter.tint(Color.White.copy(alpha = 0.65f), BlendMode.SrcAtop) else null
         Image(
             bitmap = row[frameIdx],
             contentDescription = specie,
             filterQuality = FilterQuality.None,
+            colorFilter = tint,
             modifier = modifier
         )
     } else {
@@ -203,17 +219,19 @@ fun MobileArenaScreen(
     }
 
     var elapsed by remember { mutableFloatStateOf(0f) }
+    var wallFlash by remember { mutableFloatStateOf(0f) }
     var lastEventId by remember { mutableLongStateOf(0L) }
     var lastCountdown by remember { mutableIntStateOf(0) }
     val popups = remember { mutableStateListOf<ArenaPopup>() }
     val shockwaves = remember { mutableStateListOf<ArenaShockwave>() }
     val confetti = remember { mutableStateListOf<ConfettiDot>() }
 
-    // 60fps animation clock for bobbing, smoke, popups, shockwaves, confetti
+    // 60fps animation clock for bobbing, smoke, popups, shockwaves, confetti, wall flash
     LaunchedEffect(Unit) {
         while (true) {
             val dt = 0.033f
             elapsed += dt
+            if (wallFlash > 0f) wallFlash = (wallFlash - dt).coerceAtLeast(0f)
             val pIter = popups.listIterator()
             while (pIter.hasNext()) {
                 val p = pIter.next()
@@ -246,8 +264,26 @@ fun MobileArenaScreen(
                 if (ev.text.isNotBlank() && ev.kind != "spawn") {
                     popups.add(ArenaPopup(ev.id, ev.text, col, ev.x.toFloat(), ev.y.toFloat()))
                 }
+                if (ev.kind == "wall_hit") {
+                    wallFlash = 0.35f
+                }
                 if (ev.kind == "damage" || ev.kind == "ultimate" || ev.kind == "ko") {
                     shockwaves.add(ArenaShockwave(ev.x.toFloat(), ev.y.toFloat(), col))
+                }
+                if (ev.kind == "ko") {
+                    val cols = listOf(col, Color(0xFFFACC15), Color.White)
+                    repeat(14) { i ->
+                        val ang = (2.0 * Math.PI * i) / 14.0
+                        confetti.add(
+                            ConfettiDot(
+                                x = ev.x.toFloat(),
+                                y = ev.y.toFloat(),
+                                vx = (cos(ang) * 140.0).toFloat(),
+                                vy = (sin(ang) * 140.0).toFloat(),
+                                color = cols[i % cols.size]
+                            )
+                        )
+                    }
                 }
                 if (ev.kind == "match_end") {
                     confetti.clear()
@@ -323,26 +359,40 @@ fun MobileArenaScreen(
 
         // Canvas layer: Stadium markings, Mounds, Minicasa, Pickups, Shadows, Projectiles, Shockwaves, Confetti
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Subtle Stadium / Arena border & center Pokeball ring
+            // Subtle Stadium / Arena border + Wall-hit red pulse + Center Pokeball watermark
+            val borderCol = if (wallFlash > 0f) Color(0xFFEF4444).copy(alpha = (wallFlash * 2.2f).coerceIn(0f, 0.85f)) else Color.White.copy(alpha = 0.09f)
             drawRect(
-                color = Color.White.copy(alpha = 0.08f),
+                color = borderCol,
                 topLeft = Offset(offX + 12f * fitScale, offY + 12f * fitScale),
                 size = Size(arenaW - 24f * fitScale, arenaH - 24f * fitScale),
-                style = Stroke(width = 2.5f * fitScale)
+                style = Stroke(width = (if (wallFlash > 0f) 4.5f else 2.5f) * fitScale)
             )
             val center = toScreen(640f, 360f)
+            drawArc(
+                color = Color(0xFFEF4444).copy(alpha = 0.07f),
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = true,
+                topLeft = Offset(center.x - 110f * fitScale, center.y - 110f * fitScale),
+                size = Size(220f * fitScale, 220f * fitScale)
+            )
             drawCircle(
-                color = Color.White.copy(alpha = if (themeIndex == 1) 0.16f else 0.06f),
+                color = Color.White.copy(alpha = if (themeIndex == 1) 0.16f else 0.07f),
                 radius = 110f * fitScale,
                 center = center,
                 style = Stroke(width = 3f * fitScale)
             )
             drawCircle(
-                color = Color.White.copy(alpha = if (themeIndex == 1) 0.18f else 0.07f),
+                color = Color.White.copy(alpha = if (themeIndex == 1) 0.18f else 0.08f),
                 radius = 28f * fitScale,
                 center = center,
                 style = Stroke(width = 2.5f * fitScale)
             )
+            if (snapshot.magnetActive) {
+                val mPulse = (34f + sin(elapsed * 8f) * 10f) * fitScale
+                drawCircle(Color(0xFFA855F7).copy(alpha = 0.55f), mPulse, center, style = Stroke(2.5f * fitScale))
+                drawCircle(Color(0xFFC084FC).copy(alpha = 0.35f), mPulse * 1.6f, center, style = Stroke(1.8f * fitScale))
+            }
 
             // 1. 4 Color-Coded Dirt Mounds
             for (m in snapshot.mounds) {
@@ -384,9 +434,12 @@ fun MobileArenaScreen(
                 val wakeR = (52f + sin(elapsed * 4f) * 5f) * hs
                 drawCircle(Color(0xFFFACC15).copy(alpha = 0.32f), wakeR, hp, style = Stroke(2f * hs))
             }
-            // Walls + Door
+            // Walls + Glowing Window + Door + Mailbox Flag
             drawRect(Color(0xFFFEF3C7), Offset(hp.x - 28f * hs, hp.y - 10f * hs), Size(56f * hs, 36f * hs))
+            drawRect(Color(0xFFFDE047), Offset(hp.x - 22f * hs, hp.y - 3f * hs), Size(10f * hs, 10f * hs))
             drawRect(Color(0xFF78350F), Offset(hp.x - 9f * hs, hp.y + 4f * hs), Size(18f * hs, 22f * hs))
+            drawRect(Color(0xFF334155), Offset(hp.x + 32f * hs, hp.y + 6f * hs), Size(4f * hs, 18f * hs))
+            drawRect(Color(0xFFEF4444), Offset(hp.x + 32f * hs, hp.y + 4f * hs), Size(10f * hs, 6f * hs))
             // Pitched Roof
             val roof = Path().apply {
                 moveTo(hp.x, hp.y - 42f * hs)
@@ -422,6 +475,16 @@ fun MobileArenaScreen(
                     drawCircle(Color.White, 12f * hs, Offset(fp.x, fp.y + 2f * hs))
                     drawCircle(Color(0xFF0F172A), 4f * hs, fp)
                     continue
+                }
+                if (f.magnetPulled) {
+                    drawLine(Color(0xFFC084FC).copy(alpha = 0.5f), center, fp, strokeWidth = 2f * hs)
+                }
+                if (kotlin.math.abs(f.inputX) > 0.2 || kotlin.math.abs(f.inputY) > 0.2) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.22f),
+                        radius = (5f + sin(elapsed * 20f) * 2f) * hs,
+                        center = Offset(fp.x - (f.facingX * 14f * hs).toFloat(), fp.y + 18f * hs)
+                    )
                 }
                 drawOval(
                     color = Color.Black.copy(alpha = 0.35f),
@@ -461,11 +524,17 @@ fun MobileArenaScreen(
                 )
             }
 
-            // 6. Projectiles with glow halo
+            // 6. Projectiles with glow halo + Ultimate comet tail
             for (p in snapshot.projectiles) {
                 val col = elemColor(p.element)
                 val pp = toScreen(p.x.toFloat(), p.y.toFloat())
                 val rad = (p.radius.toFloat() * hs).coerceAtLeast(7f)
+                if (p.isUlt) {
+                    val tail1 = toScreen((p.x - p.vx * 0.035).toFloat(), (p.y - p.vy * 0.035).toFloat())
+                    val tail2 = toScreen((p.x - p.vx * 0.07).toFloat(), (p.y - p.vy * 0.07).toFloat())
+                    drawCircle(col.copy(alpha = 0.28f), rad * 0.9f, tail1)
+                    drawCircle(col.copy(alpha = 0.14f), rad * 0.65f, tail2)
+                }
                 drawCircle(col.copy(alpha = 0.35f), rad * 1.55f, pp)
                 drawCircle(col, rad, pp)
                 drawCircle(Color.White.copy(alpha = 0.85f), rad * 0.45f, pp)
@@ -611,9 +680,21 @@ fun MobileArenaScreen(
                     facingY = 1.0,
                     isMoving = true,
                     animTick = (elapsed * 8f).toInt(),
+                    hitFlash = snapshot.boss.hitFlash,
                     modifier = Modifier.size(bossDp)
                 )
             }
+            // Boss's cute strolling pet companion
+            val ppx = (offX + snapshot.boss.petX.toFloat() * fitScale + shakeX).roundToInt()
+            val ppy = (offY + snapshot.boss.petY.toFloat() * fitScale + shakeY).roundToInt()
+            AnimatedArenaSprite(
+                specie = snapshot.boss.petSpecie,
+                facingX = 1.0,
+                facingY = 0.0,
+                isMoving = true,
+                animTick = (elapsed * 9f).toInt(),
+                modifier = Modifier.offset { IntOffset(ppx - 18, ppy - 18) }.size(34.dp)
+            )
         }
 
         // Player Sprites + Proportional HUDs + Respawn Countdown
@@ -636,12 +717,29 @@ fun MobileArenaScreen(
                 )
                 continue
             }
+            val isMoving = kotlin.math.abs(f.inputX) > 0.05 || kotlin.math.abs(f.inputY) > 0.05
+            val idleBob = if (!isMoving) (sin(elapsed * 4f + cx * 0.01f) * 2.5f).roundToInt() else 0
             val clampedX = (cx - hudWpx / 2).coerceIn(8, (wPx - hudWpx - 8).roundToInt().coerceAtLeast(8))
-            val clampedY = (cy - spritePx / 2 - 38).coerceAtLeast(52)
+            val clampedY = (cy - spritePx / 2 - 40 + idleBob).coerceAtLeast(52)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.offset { IntOffset(clampedX, clampedY) }.width(hudW)
             ) {
+                if (f.combo >= 2) {
+                    Text(
+                        text = "🔥 ${f.combo}x COMBO!",
+                        color = Color(0xFFFACC15),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                } else if (f.rage >= 100) {
+                    Text(
+                        text = "⚡ SUPER READY!",
+                        color = Color(0xFFFACC15),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -650,7 +748,7 @@ fun MobileArenaScreen(
                         .padding(horizontal = 6.dp, vertical = 1.dp)
                 ) {
                     Text(
-                        text = "${f.name} ${"♥".repeat(f.hearts.coerceAtLeast(0))}",
+                        text = "${elemIcon(f.element)} ${f.name} ${"♥".repeat(f.hearts.coerceAtLeast(0))}",
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -674,8 +772,9 @@ fun MobileArenaScreen(
                     specie = f.specie,
                     facingX = f.facingX,
                     facingY = f.facingY,
-                    isMoving = kotlin.math.abs(f.inputX) > 0.05 || kotlin.math.abs(f.inputY) > 0.05,
+                    isMoving = isMoving,
                     animTick = (elapsed * 10f).toInt(),
+                    hitFlash = f.hitFlashTimer > 0.0,
                     modifier = Modifier.size(spriteDp)
                 )
             }
@@ -737,6 +836,56 @@ fun MobileArenaScreen(
                     color = Color(0xFFFACC15),
                     fontSize = if (isTv) 28.sp else 20.sp,
                     fontWeight = FontWeight.Black
+                )
+                if (snapshot.winnerKills > 0 || snapshot.winnerDmg > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "KO: ${snapshot.winnerKills}  •  DMG: ${snapshot.winnerDmg}",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // Bottom-left Live Mini Scoreboard during battle / TV Hint Bar in warm_up
+        if (snapshot.phase == "fighting" && snapshot.players.isNotEmpty()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(safePad)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xAA0F172A))
+                    .border(1.dp, Color(0xFF334155), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                snapshot.players.sortedByDescending { it.hearts * 1000 + it.hp }.take(3).forEachIndexed { idx, p ->
+                    Text(
+                        text = "#${idx + 1} ${p.name} • ${"♥".repeat(p.hearts.coerceAtLeast(0))} (${p.kills} KO)",
+                        color = if (idx == 0) Color(0xFFFACC15) else Color(0xFFE2E8F0),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        } else if (snapshot.phase == "warm_up") {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(safePad)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xAA0F172A))
+                    .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = if (isTv) "📺 Usa el mando del Chromecast para elegir modo • Conecta móviles a $localIp:47851"
+                    else "📱 Conecta móviles al Hotspot ($localIp:47851) o pulsa 🤖 +Bot para practicar",
+                    color = Color(0xFFBAE6FD),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
