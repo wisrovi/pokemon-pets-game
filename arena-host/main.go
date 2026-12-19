@@ -75,12 +75,45 @@ func (h *HubServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"ok":       true,
 		"mode":     "kids-arena-host",
+		"gameMode": snap.Mode,
 		"hostType": "desktop_arena",
 		"platform": runtime.GOOS,
 		"hostName": h.hostName,
 		"players":  len(snap.Players),
 		"phase":    snap.Phase,
 	})
+}
+
+func (h *HubServer) handleMode(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "gameMode": h.eng.GetMode()})
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Mode string `json:"mode"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	applied := h.eng.SetMode(body.Mode)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "gameMode": applied})
+}
+
+func (h *HubServer) handleBossClick(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	ok := h.eng.TriggerBossClick()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": ok})
 }
 
 func (h *HubServer) handleStats(w http.ResponseWriter, r *http.Request) {
@@ -151,6 +184,8 @@ func (h *HubServer) handleWS(w http.ResponseWriter, r *http.Request) {
 				pid = client.playerID
 			}
 			h.eng.LeavePlayer(pid)
+		case "BOSS_CLICK":
+			h.eng.TriggerBossClick()
 		case "PING":
 			_ = client.sendJSON(map[string]any{"type": "PONG"})
 		}
@@ -310,6 +345,8 @@ func newMux(h *HubServer) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", h.handleHealth)
 	mux.HandleFunc("/stats", h.handleStats)
+	mux.HandleFunc("/mode", h.handleMode)
+	mux.HandleFunc("/boss/click", h.handleBossClick)
 	mux.HandleFunc("/ws", h.handleWS)
 	return mux
 }
@@ -318,10 +355,12 @@ func main() {
 	wsPort := flag.Int("port", types.WebSocketPort, "WebSocket/HTTP port")
 	udpPort := flag.Int("udp-port", types.DiscoveryPort, "UDP discovery port")
 	hostName := flag.String("name", "", "Host display name")
+	gameMode := flag.String("mode", "pvp", "Game mode: pvp (players fight each other) or boss (co-op vs mega boss)")
 	headless := flag.Bool("headless", false, "Run without launching GUI overlay")
 	flag.Parse()
 
 	hub := NewHubServer(*hostName, *wsPort)
+	hub.eng.SetMode(*gameMode)
 	stopCh := make(chan struct{})
 	defer close(stopCh)
 
