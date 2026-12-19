@@ -51,17 +51,28 @@ def paste_c(bg: Image.Image, fg: Image.Image, cx: int, cy: int):
 
 
 def desktop_bg(w: int = 1280, h: int = 720) -> Image.Image:
+    # Realistic dark desktop wallpaper with subtle app windows & bottom dock (shows transparent overlay)
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist = np.sqrt(((xx - w * 0.5) / (w * 0.65)) ** 2 + ((yy - h * 0.45) / (h * 0.65)) ** 2)
+    glow = np.clip(1.0 - dist, 0.0, 1.0)
     arr = np.zeros((h, w, 3), dtype=np.uint8)
-    y = np.linspace(12, 26, h, dtype=np.uint8)[:, None]
-    arr[:, :, 0] = y
-    arr[:, :, 1] = np.clip(y + 10, 0, 255)
-    arr[:, :, 2] = np.clip(y * 2 + 16, 0, 255)
+    arr[:, :, 0] = np.clip(8 + glow * 14, 0, 255).astype(np.uint8)
+    arr[:, :, 1] = np.clip(12 + glow * 22, 0, 255).astype(np.uint8)
+    arr[:, :, 2] = np.clip(22 + glow * 44, 0, 255).astype(np.uint8)
     img = Image.fromarray(arr, "RGB").convert("RGBA")
-    d = ImageDraw.Draw(img, "RGBA")
-    for gx in range(0, w, 64):
-        d.line([(gx, 0), (gx, h)], fill=(56, 189, 248, 18), width=1)
-    for gy in range(0, h, 64):
-        d.line([(0, gy), (w, gy)], fill=(56, 189, 248, 18), width=1)
+    if w >= 1200:
+        d = ImageDraw.Draw(img, "RGBA")
+        # Subtle blurred-style background code/browser windows
+        d.rounded_rectangle([42, 64, 520, 420], radius=14, fill=(15, 23, 42, 130), outline=(51, 65, 85, 110), width=2)
+        d.rounded_rectangle([42, 64, 520, 96], radius=14, fill=(30, 41, 59, 140))
+        d.ellipse([60, 74, 72, 86], fill=(239, 68, 68, 160))
+        d.ellipse([80, 74, 92, 86], fill=(250, 204, 21, 160))
+        d.ellipse([100, 74, 112, 86], fill=(34, 197, 94, 160))
+        # Bottom OS dock
+        d.rounded_rectangle([w // 2 - 190, h - 46, w // 2 + 190, h - 10], radius=16, fill=(15, 23, 42, 180), outline=(71, 85, 105, 140), width=1)
+        for i, dc in enumerate([(59, 130, 246), (250, 204, 21), (34, 197, 94), (168, 85, 247), (249, 115, 22)]):
+            cx = w // 2 - 120 + i * 60
+            d.rounded_rectangle([cx - 12, h - 38, cx + 12, h - 18], radius=6, fill=(*dc, 190))
     return img
 
 
@@ -216,7 +227,38 @@ def save_gif(path: Path, dur: float, fps: int, fn):
     print("Wrote", path.name, f"({path.stat().st_size // 1024} KB)")
 
 
+def export_web_sprites_and_triptych():
+    sp_dir = ROOT / "docs" / "assets" / "sprites"
+    sp_dir.mkdir(parents=True, exist_ok=True)
+    species = [
+        "pikachu", "raichu",
+        "charmander", "charmeleon", "charizard",
+        "squirtle", "wartortle", "blastoise",
+        "bulbasaur", "ivysaur", "venusaur",
+        "eevee", "sylveon",
+        "riolu", "lucario",
+    ]
+    for sp in species:
+        get_sprite(sp, 96, 0).save(sp_dir / f"{sp}.png")
+    print(f"Exported {len(species)} web sprites to docs/assets/sprites/")
+
+    # Build 3-screen Android Triptych (Splash | Emoji Lobby | Controller)
+    triptych = Image.new("RGB", (1320, 760), (0, 0, 0))
+    d = ImageDraw.Draw(triptych)
+    times = [0.6, 2.0, 3.6]
+    titles = ["1. Arcade Splash", "2. Evolvable Starters Lobby", "3. Dynamic Controller"]
+    for idx, (tm, ttl) in enumerate(zip(times, titles)):
+        x0 = 36 + idx * 428
+        d.rounded_rectangle([x0 - 8, 28, x0 + 413, 748], radius=28, fill=(15, 23, 42), outline=(250, 204, 21) if idx == 2 else (51, 65, 85), width=3)
+        screen = render_android_ui(tm)
+        triptych.paste(screen, (x0, 28))
+        d.text((x0 + 85, 6), ttl, font=F_MD, fill=(250, 204, 21))
+    triptych.save(DOCS_MEDIA / "android_triptych.png")
+    print("Wrote android_triptych.png")
+
+
 def main():
+    export_web_sprites_and_triptych()
     render_arena_brawl(0.5, boss_mode=False, waking=False).save(DOCS_MEDIA / "arena_minicasa.png")
     render_arena_brawl(2.4, boss_mode=True, waking=False).save(DOCS_MEDIA / "arena_boss_4x.png")
     print("Wrote PNGs: arena_minicasa.png, arena_boss_4x.png")
