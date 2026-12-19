@@ -9,7 +9,9 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
@@ -61,7 +63,17 @@ data class MobileProjectile(
     val isUlt: Boolean
 )
 
+data class MobileBoss(
+    val active: Boolean,
+    val x: Double,
+    val y: Double,
+    val hp: Int,
+    val maxHp: Int,
+    val awake: Boolean
+)
+
 data class MobileSnapshot(
+    val mode: String,
     val phase: String,
     val timeLeftSec: Int,
     val countdownSec: Int,
@@ -71,7 +83,8 @@ data class MobileSnapshot(
     val players: List<MobileFighter>,
     val projectiles: List<MobileProjectile>,
     val houseX: Double,
-    val houseY: Double
+    val houseY: Double,
+    val boss: MobileBoss
 )
 
 /**
@@ -89,6 +102,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     @Volatile var running = false
         private set
 
+    private var mode = "pvp"
     private var phase = "warm_up"
     private var phaseTimer = 0.0
     private var matchNumber = 0
@@ -97,6 +111,39 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     private var winnerSpecie = ""
     private var houseX = 1160.0
     private var houseY = 620.0
+    private var bossX = 640.0
+    private var bossY = 260.0
+    private var bossHp = 350
+    private val bossMaxHp = 350
+    private var bossAwake = false
+    private var bossAttackCd = 1.6
+
+    fun toggleMode() {
+        mode = if (mode == "pvp") "boss" else "pvp"
+        if (mode == "boss") {
+            bossX = 640.0
+            bossY = 260.0
+            bossHp = bossMaxHp
+            bossAwake = true
+            bossAttackCd = 1.5
+        }
+    }
+
+    fun localIpAddress(): String {
+        return try {
+            val all = NetworkInterface.getNetworkInterfaces().toList()
+                .flatMap { it.inetAddresses.toList() }
+                .filterIsInstance<Inet4Address>()
+                .filter { !it.isLoopbackAddress && it.hostAddress != null }
+                .mapNotNull { it.hostAddress }
+            all.firstOrNull { it.startsWith("192.168.43.") || it.startsWith("192.168.49.") }
+                ?: all.firstOrNull { it.startsWith("192.168.") }
+                ?: all.firstOrNull()
+                ?: "192.168.43.1"
+        } catch (_: Exception) {
+            "192.168.43.1"
+        }
+    }
 
     fun start(onSnapshot: (MobileSnapshot) -> Unit) {
         if (running) return
@@ -355,6 +402,11 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             "ended" -> {
                 phaseTimer -= dt
                 if (phaseTimer <= 0) {
+                    if (mode == "boss") {
+                        mode = "pvp"
+                        bossAwake = false
+                        bossHp = bossMaxHp
+                    }
                     if (players.size >= 2) startCountdown() else phase = "warm_up"
                 }
                 return
@@ -379,6 +431,37 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             f.y = (f.y + f.inputY * 265.0 * dt).coerceIn(36.0, 684.0)
         }
 
+        if (mode == "boss" && bossAwake && players.isNotEmpty()) {
+            val target = players.values.filter { it.state != "ko" }.minByOrNull { hypot(it.x - bossX, it.y - bossY) }
+            if (target != null) {
+                val dx = target.x - bossX
+                val dy = target.y - bossY
+                val d = hypot(dx, dy).coerceAtLeast(1.0)
+                if (d > 140.0) {
+                    bossX = (bossX + (dx / d) * 115.0 * dt).coerceIn(80.0, 1200.0)
+                    bossY = (bossY + (dy / d) * 115.0 * dt).coerceIn(80.0, 640.0)
+                }
+                bossAttackCd -= dt
+                if (bossAttackCd <= 0.0 && phase == "fighting") {
+                    bossAttackCd = 1.8
+                    projectiles.add(
+                        MobileProjectile(
+                            ownerId = "boss",
+                            element = "fire",
+                            x = bossX,
+                            y = bossY,
+                            vx = (dx / d) * 410.0,
+                            vy = (dy / d) * 410.0,
+                            radius = 24.0,
+                            damage = 18,
+                            life = 1.6,
+                            isUlt = false
+                        )
+                    )
+                }
+            }
+        }
+
         val it = projectiles.iterator()
         val toRemove = mutableListOf<MobileProjectile>()
         while (it.hasNext()) {
@@ -388,6 +471,22 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             p.life -= dt
             if (p.life <= 0 || p.x < 0 || p.x > 1280 || p.y < 0 || p.y > 720) {
                 toRemove.add(p)
+                continue
+            }
+            if (mode == "boss" && bossAwake && p.ownerId != "boss" && hypot(bossX - p.x, bossY - p.y) <= 56.0) {
+                if (phase == "fighting") {
+                    bossHp = (bossHp - p.damage).coerceAtLeast(0)
+                    players[p.ownerId]?.let { o -> o.rage = min(100, o.rage + 24) }
+                    if (bossHp <= 0) {
+                        phase = "ended"
+                        phaseTimer = 5.0
+                        winnerId = p.ownerId
+                        winnerName = players[p.ownerId]?.name ?: "Héroe"
+                        winnerSpecie = players[p.ownerId]?.specie ?: "pikachu"
+                        bossHp = bossMaxHp
+                    }
+                }
+                if (!p.isUlt) toRemove.add(p)
                 continue
             }
             for (t in players.values) {
@@ -427,6 +526,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     }
 
     private fun buildSnapshot(): MobileSnapshot = MobileSnapshot(
+        mode = mode,
         phase = phase,
         timeLeftSec = if (phase == "fighting") ceil(phaseTimer).toInt().coerceAtLeast(0) else 0,
         countdownSec = if (phase == "countdown") ceil(phaseTimer).toInt().coerceAtLeast(0) else 0,
@@ -436,7 +536,15 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         players = players.values.toList(),
         projectiles = projectiles.toList(),
         houseX = houseX,
-        houseY = houseY
+        houseY = houseY,
+        boss = MobileBoss(
+            active = mode == "boss",
+            x = bossX,
+            y = bossY,
+            hp = bossHp,
+            maxHp = bossMaxHp,
+            awake = bossAwake
+        )
     )
 
     private fun snapshotToJson(s: MobileSnapshot): String {
