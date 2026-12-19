@@ -10,25 +10,44 @@
   <meta property="og:image" content="https://wpokemon-kids.wisrovi.dev/assets/logo.jpg" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://wpokemon-kids.wisrovi.dev/" />
+  <link rel="alternate" hreflang="en" href="https://wpokemon-kids.wisrovi.dev/" />
+  <link rel="alternate" hreflang="es" href="https://wpokemon-kids.wisrovi.dev/?lang=es" />
+  <link rel="preconnect" href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev" crossorigin />
+  <link rel="preconnect" href="https://api.qrserver.com" crossorigin />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/jpeg" href="assets/icon.jpg" />
+  <link rel="apple-touch-icon" href="assets/icon.jpg" />
   <link rel="stylesheet" href="styles.css" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "VideoGame",
-      "name": "wPokemon Kids Arena",
-      "applicationCategory": "Game",
-      "operatingSystem": "Android, Linux, Windows",
-      "description": "Multiplayer LAN & Hotspot Pokémon battle arena for kids ages 5+.",
-      "url": "https://wpokemon-kids.wisrovi.dev",
-      "image": "https://wpokemon-kids.wisrovi.dev/assets/logo.jpg",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "name": "wPokemon Kids Arena",
+          "applicationCategory": "GameApplication",
+          "operatingSystem": "Android, Linux, Windows",
+          "description": "Install on your PC (Windows/Ubuntu) and summon Pokemon from your phone over Wi-Fi or 3-Phone Hotspot.",
+          "url": "https://wpokemon-kids.wisrovi.dev",
+          "image": "https://wpokemon-kids.wisrovi.dev/assets/logo.jpg",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            { "@type": "Question", "name": "Does wPokemon Kids Arena work without internet?", "acceptedAnswer": { "@type": "Answer", "text": "Yes! It uses home Wi-Fi or a 3rd phone Hotspot with zero mobile data needed." } },
+            { "@type": "Question", "name": "How many kids can play at once?", "acceptedAnswer": { "@type": "Answer", "text": "From 2 up to 10 players simultaneously on the same screen." } }
+          ]
+        }
+      ]
     }
   </script>
 </head>
 <body>
+  <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
   <canvas id="bgParticles" aria-hidden="true"></canvas>
+  <div id="challengeBanner" class="challenge-banner" hidden></div>
 
   <header class="topbar">
     <div class="container topbar-inner">
@@ -86,12 +105,16 @@
             <div class="stat-pill"><strong>4x</strong> <span data-en="Giant Boss" data-es="Boss Gigante">Giant Boss</span></div>
             <div class="stat-pill"><strong id="downloadCountBadge">LIVE</strong> <span data-en="Downloads" data-es="Descargas">Downloads</span></div>
           </div>
-          <div class="meta-line" id="versionBadge">Loading latest version from Cloudflare...</div>
+          <div class="meta-line">
+            <span id="cdnStatusPill" class="cdn-pill">🟢 CDN Online</span>
+            <span id="versionBadge">Loading latest version from Cloudflare...</span>
+          </div>
         </div>
 
         <div class="hero-visual reveal">
           <div class="hero-stage">
             <img src="assets/logo.jpg" alt="wPokemon Kids Arena" class="hero-logo float-slow" />
+            <div class="summon-capsule" id="heroSummonCapsule" title="Phone → PC Summon!">📱 ➔ ⚡ ➔ 🖥️</div>
             <div class="floating-chip chip-tl">⚡ Pikachu → Raichu!</div>
             <div class="floating-chip chip-tr">👹 4x Giant Boss</div>
             <div class="floating-chip chip-bl">🏠 wPokemon-Kids Minicasa</div>
@@ -172,15 +195,20 @@
         <!-- TOP 5 HALL OF FAME -->
         <div class="hof-card reveal" id="leaderboardCard">
           <div class="hof-header">
-            <h3 data-en="🏆 Hall of Fame — Fastest Boss Victories" data-es="🏆 Salón de la Fama — Victorias Más Rápidas">🏆 Hall of Fame — Fastest Boss Victories</h3>
+            <div>
+              <h3 data-en="🏆 Hall of Fame — Fastest Boss Victories" data-es="🏆 Salón de la Fama — Victorias Más Rápidas">🏆 Hall of Fame — Fastest Boss Victories</h3>
+              <div id="hofPersonalBadge" class="hof-personal"></div>
+            </div>
             <div class="hof-filters">
               <button class="tab-btn active" id="hofAllBtn" type="button" data-en="All-Time" data-es="Histórico">All-Time</button>
               <button class="tab-btn" id="hofTodayBtn" type="button" data-en="Today" data-es="Hoy">Today</button>
+              <button class="tab-btn" id="hofTop10Btn" type="button" data-en="Top 10" data-es="Top 10">Top 10</button>
             </div>
           </div>
           <div id="hofPodium" class="hof-podium"></div>
           <div id="leaderboardList" class="hof-list">Loading Hall of Fame...</div>
           <div class="share-bar">
+            <button id="copyShareCardBtn" class="mini-link-btn" type="button" data-en="🏆 Copy Score Card" data-es="🏆 Copiar Tarjeta Récord">🏆 Copy Score Card</button>
             <a class="mini-link-btn" target="_blank" rel="noopener" href="https://wa.me/?text=https%3A%2F%2Fwpokemon-kids.wisrovi.dev" data-en="💬 Share on WhatsApp" data-es="💬 Compartir en WhatsApp">💬 Share on WhatsApp</a>
             <a class="mini-link-btn" target="_blank" rel="noopener" href="https://t.me/share/url?url=https%3A%2F%2Fwpokemon-kids.wisrovi.dev" data-en="✈️ Share on Telegram" data-es="✈️ Compartir en Telegram">✈️ Share on Telegram</a>
             <button id="copySiteLinkBtn" class="mini-link-btn" type="button" data-en="🔗 Copy Website Link" data-es="🔗 Copiar Enlace">🔗 Copy Website Link</button>
@@ -210,6 +238,7 @@
               <option value="riolu">🥊 Riolu</option>
             </select>
             <button id="wcConnectBtn" class="btn btn-green" type="button" data-en="🔌 Connect to Arena" data-es="🔌 Conectar a la Arena">🔌 Connect to Arena</button>
+            <button id="wcKidModeBtn" class="btn btn-ghost" type="button" data-en="🧸 5yo Big Mode" data-es="🧸 Modo 5 Años">🧸 5yo Big Mode</button>
             <button id="wcFullscreenBtn" class="btn btn-ghost" type="button" data-en="⛶ Fullscreen" data-es="⛶ Pantalla Completa">⛶ Fullscreen</button>
           </div>
           <div id="wcSpritePicker" class="wc-sprite-picker"></div>
@@ -225,6 +254,7 @@
             </div>
             <div class="wc-actions">
               <button id="wcAttackBtn" class="btn btn-red btn-lg" type="button">⚔️ ATTACK</button>
+              <button id="wcDigBtn" class="btn btn-blue btn-lg" type="button">⛏ DIG</button>
               <button id="wcSuperBtn" class="btn btn-gold btn-lg" type="button" disabled>⚡ SUPER!</button>
             </div>
             <div class="wc-qr-box">
@@ -255,9 +285,13 @@
         <div class="evo-stage reveal" id="evoStage"></div>
 
         <div class="pokedex-controls reveal">
-          <input id="pokedexSearch" class="mini-trainer-input pokedex-search" type="search" placeholder="Search Pokémon..." aria-label="Search Pokémon" />
+          <div class="pokedex-search-row">
+            <input id="pokedexSearch" class="mini-trainer-input pokedex-search" type="search" placeholder="Search Pokémon... (Press /)" aria-label="Search Pokémon" />
+            <span id="pokedexCount" class="pokedex-count">24/24</span>
+          </div>
           <div class="pokedex-filters" id="pokedexFilters">
             <button class="tab-btn active" data-elem="all" type="button" data-en="All (24)" data-es="Todos (24)">All (24)</button>
+            <button class="tab-btn" data-elem="fav" type="button" data-en="❤️ Favorites" data-es="❤️ Favoritos">❤️ Favorites</button>
             <button class="tab-btn" data-elem="starters" type="button" data-en="⭐ Starters (6)" data-es="⭐ Iniciales (6)">⭐ Starters (6)</button>
             <button class="tab-btn" data-elem="unlockables" type="button" data-en="🔓 Unlockables (18)" data-es="🔓 Desbloqueables (18)">🔓 Unlockables (18)</button>
             <button class="tab-btn" data-elem="electric" type="button">⚡</button>
@@ -268,6 +302,7 @@
             <button class="tab-btn" data-elem="dark" type="button">🌑</button>
             <button class="tab-btn" data-elem="fighting" type="button">🥊</button>
           </div>
+          <div id="pokeCompareBar" class="compare-bar" hidden></div>
         </div>
         <div class="pokedex-grid reveal" id="pokedexGrid"></div>
       </div>
@@ -290,6 +325,10 @@
 
         <div class="video-stage reveal">
           <video id="promoVideoPlayer" controls playsinline preload="metadata" poster="assets/logo.jpg"></video>
+          <div class="video-meta-bar">
+            <span id="videoSummary" data-en="15s Highlight • Tap Play with Audio" data-es="Resumen 15s • Pulsa Play con Audio">15s Highlight • Tap Play with Audio</span>
+            <label class="video-autonext"><input id="videoAutoNext" type="checkbox" checked /> <span data-en="Auto-play next" data-es="Siguiente automático">Auto-play next</span></label>
+          </div>
         </div>
       </div>
     </section>
@@ -303,6 +342,28 @@
           <button class="tab-btn" data-setup="travel" type="button" data-en="🚗 Travel Mode (3 Phones, No PC)" data-es="🚗 Modo Viaje (3 Móviles, sin PC)">🚗 Travel Mode (3 Phones, No PC)</button>
         </div>
         <div class="setup-diagram reveal" id="setupDiagram"></div>
+
+        <!-- USE CASES FOR FAMILIES, BIRTHDAYS & SCHOOLS -->
+        <div class="usecases-grid reveal" id="use-cases" style="margin-top: 28px;">
+          <div class="setup-node spotlight">
+            <div class="node-emoji">🎂</div>
+            <h4 data-en="Birthday Parties (Up to 10 Kids)" data-es="Cumpleaños (Hasta 10 Niños)">Birthday Parties (Up to 10 Kids)</h4>
+            <p data-en="One living room TV/PC, 10 phones, everyone cheering at the same 4x Boss!" data-es="Una tele o PC en el salón, hasta 10 móviles y ¡todos animando contra el mismo Boss!">One living room TV/PC, 10 phones, everyone cheering at the same 4x Boss!</p>
+          </div>
+          <div class="setup-node spotlight">
+            <div class="node-emoji">🏫</div>
+            <h4 data-en="Schools & Tech Workshops" data-es="Colegios y Talleres">Schools & Tech Workshops</h4>
+            <p data-en="Project on the classroom board; students join from Chromebooks or tablets." data-es="Proyéctalo en la pizarra de clase; los alumnos entran desde Chromebook o tablet.">Project on the classroom board; students join from Chromebooks or tablets.</p>
+          </div>
+          <div class="setup-node spotlight">
+            <div class="node-emoji">🚗</div>
+            <h4 data-en="Road Trips & Rainy Days" data-es="Viajes y Días de Lluvia">Road Trips & Rainy Days</h4>
+            <p data-en="Zero internet needed with 3-Phone Hotspot mode." data-es="Sin internet usando el modo Hotspot de 3 móviles.">Zero internet needed with 3-Phone Hotspot mode.</p>
+          </div>
+        </div>
+        <div style="text-align:center;margin-top:18px;">
+          <a href="assets/logo.jpg" download="wpokemon-kids-press-logo.jpg" class="mini-link-btn" data-en="🎨 Download Press Logo Pack" data-es="🎨 Descargar Logo / Kit Prensa">🎨 Download Press Logo Pack</a>
+        </div>
       </div>
     </section>
 
@@ -365,6 +426,13 @@
         <h2 class="section-title reveal" data-en="⬇️ Install wPokemon Kids Arena" data-es="⬇️ Instalar wPokemon Kids Arena">⬇️ Install wPokemon Kids Arena</h2>
         <p class="section-sub reveal" id="detectedBanner">Detecting your device...</p>
 
+        <div class="device-mixer reveal" id="deviceMixer">
+          <button class="tab-btn active" data-mix="win-and" type="button" data-en="🪟 Windows PC + Android" data-es="🪟 PC Windows + Android">🪟 Windows PC + Android</button>
+          <button class="tab-btn" data-mix="lin-ios" type="button" data-en="🐧 Ubuntu PC + iPhone/iPad" data-es="🐧 PC Ubuntu + iPhone/iPad">🐧 Ubuntu PC + iPhone/iPad</button>
+          <button class="tab-btn" data-mix="travel3" type="button" data-en="🚗 3 Phones (No PC)" data-es="🚗 3 Móviles (Sin PC)">🚗 3 Phones (No PC)</button>
+        </div>
+        <div id="deviceMixerHint" class="mixer-hint reveal"></div>
+
         <div class="steps-wizard reveal">
           <div class="wizard-step"><span>1</span> <strong data-en="Install PC Arena (Windows/Linux)" data-es="Instala Arena en PC (Windows/Linux)">Install PC Arena (Windows/Linux)</strong></div>
           <div class="wizard-step"><span>2</span> <strong data-en="Install APK on Phones (or Web Controller)" data-es="Instala APK en Móviles (o Mando Web)">Install APK on Phones (or Web Controller)</strong></div>
@@ -379,6 +447,8 @@
             <a class="btn btn-green btn-block" href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" download>
               <span data-en="⬇️ Download APK" data-es="⬇️ Descargar APK">⬇️ Download APK</span> (<span data-size="wpokemon-kids-controller.apk">~9.8 MB</span>)
             </a>
+            <button id="copyApkBtn" class="mini-link-btn" style="margin-top:8px;" type="button" data-en="📋 Copy APK Link for Kids' Phones" data-es="📋 Copiar enlace APK para los niños">📋 Copy APK Link for Kids' Phones</button>
+            <small class="compat-note" data-en="Android 8.0+ • Zero Ads" data-es="Android 8.0+ • Cero Anuncios">Android 8.0+ • Zero Ads</small>
             <div class="qr-box">
               <img loading="lazy" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" alt="QR Download APK" />
               <small data-en="Scan with your phone camera to install directly" data-es="Escanea con la cámara del móvil para instalar directo">Scan with your phone camera to install directly</small>
@@ -415,7 +485,7 @@
             </div>
             <details class="help-details">
               <summary data-en="❓ Windows SmartScreen popup?" data-es="❓ ¿Aviso de Windows SmartScreen?">❓ Windows SmartScreen popup?</summary>
-              <p data-en="Click 'More info' → 'Run anyway'. Unsigned indie Go binary, 100% open-source on GitHub." data-es="Pulsa 'Más información' → 'Ejecutar de todas formas'. Código 100% abierto en GitHub.">Click 'More info' → 'Run anyway'. Unsigned indie Go binary, 100% open-source on GitHub.</p>
+              <p data-en="Click 'More info' → 'Run anyway'. Unsigned indie Go binary, 100% open-source on GitHub. Firewall: allow UDP 47850 & TCP 47851." data-es="Pulsa 'Más información' → 'Ejecutar de todas formas'. Binario abierto en GitHub. Firewall: permite UDP 47850 y TCP 47851.">Click 'More info' → 'Run anyway'. Unsigned indie Go binary, 100% open-source on GitHub. Firewall: allow UDP 47850 & TCP 47851.</p>
             </details>
           </div>
 
@@ -430,6 +500,7 @@
             </details>
           </div>
         </div>
+        <div id="changelogBox" class="changelog-box reveal"></div>
       </div>
     </section>
 
@@ -485,7 +556,8 @@
               <input id="cName" type="text" required placeholder="Your Name / Tu Nombre" />
               <input id="cSubject" type="text" required placeholder="Subject / Asunto" />
             </div>
-            <textarea id="cMessage" rows="4" required placeholder="Write your message here... / Escribe tu mensaje aquí..."></textarea>
+            <textarea id="cMessage" rows="4" maxlength="600" required placeholder="Write your message here... / Escribe tu mensaje aquí..."></textarea>
+            <div class="char-count" id="cMsgCount">0 / 600</div>
             <div class="contact-actions">
               <button id="contactSubmitBtn" type="submit" class="btn btn-gold" data-en="🚀 Send Message Now" data-es="🚀 Enviar Mensaje Ahora">🚀 Send Message Now</button>
               <button id="suggestPokeBtn" type="button" class="btn btn-ghost" data-en="🐛 Report Bug / Suggest Pokémon" data-es="🐛 Reportar Bug / Sugerir Pokémon">🐛 Report Bug / Suggest Pokémon</button>
@@ -515,8 +587,14 @@
   </div>
   <div id="lightboxModal" class="modal-backdrop" hidden>
     <button id="lightboxClose" class="modal-close" type="button" aria-label="Close">✕</button>
-    <img id="lightboxImg" src="" alt="Preview" class="lightbox-full" />
+    <button id="lbPrev" class="lb-nav lb-prev" type="button" aria-label="Previous">◀</button>
+    <div class="lb-wrap">
+      <img id="lightboxImg" src="" alt="Preview" class="lightbox-full" />
+      <div id="lightboxCaption" class="lb-caption"></div>
+    </div>
+    <button id="lbNext" class="lb-nav lb-next" type="button" aria-label="Next">▶</button>
   </div>
+  <button id="backToTop" class="back-to-top" type="button" hidden aria-label="Back to top">⬆️</button>
 
   <script src="app.js"></script>
 </body>
