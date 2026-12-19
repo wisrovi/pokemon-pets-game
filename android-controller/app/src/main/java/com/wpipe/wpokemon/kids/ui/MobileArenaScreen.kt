@@ -10,6 +10,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -27,8 +33,16 @@ import kotlin.math.roundToInt
 @Composable
 fun MobileArenaScreen(
     snapshot: MobileSnapshot,
+    localIp: String,
+    onToggleMode: () -> Unit,
     onStopHost: () -> Unit
 ) {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    var showIpCard by remember { mutableStateOf(false) }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -69,6 +83,34 @@ fun MobileArenaScreen(
             }
         }
 
+        // Boss Sprite when Boss mode is active
+        if (snapshot.boss.active) {
+            val bx = (snapshot.boss.x * sx).roundToInt()
+            val by = (snapshot.boss.y * sy).roundToInt()
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.offset { IntOffset(bx - 60, by - 85) }.width(120.dp)
+            ) {
+                Text(
+                    text = "👹 BOSS",
+                    color = Color(0xFFFACC15),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black
+                )
+                LinearProgressIndicator(
+                    progress = { (snapshot.boss.hp.toFloat() / snapshot.boss.maxHp.toFloat()).coerceIn(0f, 1f) },
+                    color = Color(0xFFEF4444),
+                    trackColor = Color(0xFF334155),
+                    modifier = Modifier.width(74.dp).height(6.dp).clip(RoundedCornerShape(3.dp))
+                )
+                Spacer(Modifier.height(2.dp))
+                SpriteAvatar(
+                    specie = "charizard",
+                    modifier = Modifier.size(58.dp)
+                )
+            }
+        }
+
         // Smaller Pokémon sprites for mobile screen
         for (f in snapshot.players) {
             if (f.state == "ko" || f.state == "respawning") continue
@@ -98,7 +140,7 @@ fun MobileArenaScreen(
             }
         }
 
-        // Top Banner + Stop Host Button
+        // Top Banner + Controls
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -107,9 +149,9 @@ fun MobileArenaScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val status = when (snapshot.phase) {
-                "warm_up" -> "📱 ARENA MÓVIL • ${snapshot.players.size} conectados (Esperando 2+)"
+                "warm_up" -> "📱 ARENA • ${snapshot.players.size} jug. (IP: $localIp)"
                 "countdown" -> "¡LISTOS! ${snapshot.countdownSec}"
-                "fighting" -> "⚔ PELEA • ${snapshot.timeLeftSec}s"
+                "fighting" -> "⚔ ${snapshot.mode.uppercase()} • ${snapshot.timeLeftSec}s"
                 "ended" -> "🏆 ¡GANADOR: ${snapshot.winnerName}!"
                 else -> snapshot.phase
             }
@@ -118,16 +160,69 @@ fun MobileArenaScreen(
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xCC0F172A))
                     .border(1.5.dp, Color(0xFFFACC15), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text(status, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                Text(status, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
             }
 
-            Button(
-                onClick = onStopHost,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onToggleMode,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (snapshot.mode == "boss") Color(0xFFEA580C) else Color(0xFF2563EB)
+                    )
+                ) {
+                    Text(
+                        if (snapshot.mode == "boss") "👹 BOSS" else "⚔ PvP",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+                Button(
+                    onClick = { showIpCard = !showIpCard },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155))
+                ) {
+                    Text("📡 IP", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Button(
+                    onClick = onStopHost,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                ) {
+                    Text("Cerrar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+
+        if (showIpCard) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xEE0F172A))
+                    .border(2.dp, Color(0xFF38BDF8), RoundedCornerShape(20.dp))
+                    .padding(20.dp)
             ) {
-                Text("Cerrar Arena", color = Color.White, fontWeight = FontWeight.Bold)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("📡 CONECTAR MÓVILES DE LOS NIÑOS", color = Color(0xFFFACC15), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = localIp,
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 28.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Conecta los otros móviles al Hotspot de este teléfono.\nSi no aparece solo, pulsa '🔌 IP' en el móvil del niño.",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { showIpCard = false }) {
+                        Text("OK")
+                    }
+                }
             }
         }
     }
