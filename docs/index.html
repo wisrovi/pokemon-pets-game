@@ -64,8 +64,16 @@
         <a href="#contact" data-en="Contact" data-es="Contacto">Contact</a>
         <a href="#install" class="btn btn-sm btn-gold" data-en="⬇️ Install" data-es="⬇️ Instalar">⬇️ Install</a>
         <button id="pwaInstallBtn" class="lang-btn" type="button" hidden data-en="📲 App" data-es="📲 App">📲 App</button>
+        <button id="quickJumpBtn" class="lang-btn" type="button" title="Quick Search (Ctrl+K)">⌘K</button>
+        <button id="a11yToggle" class="lang-btn" type="button" title="High Contrast / Dyslexia Font">Aa</button>
         <button id="themeToggle" class="lang-btn" type="button" title="Toggle Light/Dark">☀️</button>
-        <button id="langToggle" class="lang-btn" type="button">ES</button>
+        <select id="langSelect" class="lang-btn" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="es">ES</option>
+          <option value="pt">PT</option>
+          <option value="fr">FR</option>
+        </select>
+        <button id="langToggle" class="lang-btn" type="button" hidden>ES</button>
       </nav>
       <button id="navBurger" class="nav-burger" type="button" aria-label="Menu">☰</button>
     </div>
@@ -203,6 +211,13 @@
               <button class="tab-btn active" id="hofAllBtn" type="button" data-en="All-Time" data-es="Histórico">All-Time</button>
               <button class="tab-btn" id="hofTodayBtn" type="button" data-en="Today" data-es="Hoy">Today</button>
               <button class="tab-btn" id="hofTop10Btn" type="button" data-en="Top 10" data-es="Top 10">Top 10</button>
+              <select id="hofBossFilter" class="mini-trainer-input" aria-label="Filter by Boss">
+                <option value="all">All Bosses</option>
+                <option value="charizard">🔥 Charizard</option>
+                <option value="gengar">🌑 Gengar</option>
+                <option value="lucario">🥊 Lucario</option>
+                <option value="blastoise">💧 Blastoise</option>
+              </select>
             </div>
           </div>
           <div id="hofPodium" class="hof-podium"></div>
@@ -239,10 +254,14 @@
             </select>
             <button id="wcConnectBtn" class="btn btn-green" type="button" data-en="🔌 Connect to Arena" data-es="🔌 Conectar a la Arena">🔌 Connect to Arena</button>
             <button id="wcKidModeBtn" class="btn btn-ghost" type="button" data-en="🧸 5yo Big Mode" data-es="🧸 Modo 5 Años">🧸 5yo Big Mode</button>
+            <button id="wcVibrateBtn" class="btn btn-ghost" type="button" title="Test Vibration">📳</button>
             <button id="wcFullscreenBtn" class="btn btn-ghost" type="button" data-en="⛶ Fullscreen" data-es="⛶ Pantalla Completa">⛶ Fullscreen</button>
           </div>
           <div id="wcSpritePicker" class="wc-sprite-picker"></div>
-          <div id="wcStatus" class="wc-status" data-en="Disconnected — Enter your Arena LAN IP and tap Connect." data-es="Desconectado — Escribe la IP de tu Arena y pulsa Conectar.">Disconnected — Enter your Arena LAN IP and tap Connect.</div>
+          <div class="wc-status-row">
+            <div id="wcStatus" class="wc-status" data-en="Disconnected — Enter your Arena LAN IP and tap Connect." data-es="Desconectado — Escribe la IP de tu Arena y pulsa Conectar.">Disconnected — Enter your Arena LAN IP and tap Connect.</div>
+            <span id="wcPingBadge" class="cdn-pill" hidden>🟢 LAN Ready</span>
+          </div>
           <div id="wcPad" class="wc-pad">
             <div class="dpad">
               <button class="pad-btn wc-dir" data-dx="0" data-dy="-1" type="button">⬆️</button>
@@ -287,13 +306,18 @@
         <div class="pokedex-controls reveal">
           <div class="pokedex-search-row">
             <input id="pokedexSearch" class="mini-trainer-input pokedex-search" type="search" placeholder="Search Pokémon... (Press /)" aria-label="Search Pokémon" />
+            <button id="randomPokeBtn" class="tab-btn" type="button" data-en="🎲 Surprise!" data-es="🎲 ¡Sorpresa!">🎲 Surprise!</button>
             <span id="pokedexCount" class="pokedex-count">24/24</span>
           </div>
+          <div class="elem-chart" data-en="Element Chart: ⚡ Electric > 💧 Water > 🔥 Fire > 🌿 Grass" data-es="Tabla Elemental: ⚡ Eléctrico > 💧 Agua > 🔥 Fuego > 🌿 Planta">Element Chart: ⚡ Electric > 💧 Water > 🔥 Fire > 🌿 Grass</div>
           <div class="pokedex-filters" id="pokedexFilters">
             <button class="tab-btn active" data-elem="all" type="button" data-en="All (24)" data-es="Todos (24)">All (24)</button>
             <button class="tab-btn" data-elem="fav" type="button" data-en="❤️ Favorites" data-es="❤️ Favoritos">❤️ Favorites</button>
             <button class="tab-btn" data-elem="starters" type="button" data-en="⭐ Starters (6)" data-es="⭐ Iniciales (6)">⭐ Starters (6)</button>
             <button class="tab-btn" data-elem="unlockables" type="button" data-en="🔓 Unlockables (18)" data-es="🔓 Desbloqueables (18)">🔓 Unlockables (18)</button>
+            <button class="tab-btn" data-elem="role-speed" type="button" data-en="💨 Speed" data-es="💨 Veloz">💨 Speed</button>
+            <button class="tab-btn" data-elem="role-tank" type="button" data-en="🛡️ Tank" data-es="🛡️ Tanque">🛡️ Tank</button>
+            <button class="tab-btn" data-elem="role-striker" type="button" data-en="⚔️ Striker" data-es="⚔️ Atacante">⚔️ Striker</button>
             <button class="tab-btn" data-elem="electric" type="button">⚡</button>
             <button class="tab-btn" data-elem="fire" type="button">🔥</button>
             <button class="tab-btn" data-elem="water" type="button">💧</button>
@@ -303,6 +327,7 @@
             <button class="tab-btn" data-elem="fighting" type="button">🥊</button>
           </div>
           <div id="pokeCompareBar" class="compare-bar" hidden></div>
+          <div id="teamBuilder" class="team-builder"></div>
         </div>
         <div class="pokedex-grid reveal" id="pokedexGrid"></div>
       </div>
@@ -371,24 +396,41 @@
     <section id="android-app" class="section section-alt">
       <div class="container">
         <h2 class="section-title reveal" data-en="📱 Inside the App & Real Transparent Overlay" data-es="📱 Por Dentro: App Android y Overlay Transparente">📱 Inside the App & Real Transparent Overlay</h2>
-        <div class="triptych-card reveal">
+        <div class="showcase-tabs reveal" id="galleryFilters">
+          <button class="tab-btn active" data-gal="all" type="button" data-en="All Media" data-es="Todo">All Media</button>
+          <button class="tab-btn" data-gal="gif" type="button" data-en="🎞️ Live GIFs" data-es="🎞️ GIFs en Vivo">🎞️ Live GIFs</button>
+          <button class="tab-btn" data-gal="pc" type="button" data-en="🖥️ PC Overlay" data-es="🖥️ Overlay PC">🖥️ PC Overlay</button>
+          <button class="tab-btn" data-gal="android" type="button" data-en="📱 Android App" data-es="📱 App Android">📱 Android App</button>
+        </div>
+        <div class="triptych-card reveal" data-gal-item="android">
           <img src="media/android_triptych.png" class="lightbox-img" loading="lazy" decoding="async" alt="Android App 3 Screens: Splash, Lobby, Controller" />
         </div>
 
+        <div class="ba-wrap reveal">
+          <div class="ba-label" data-en="↔️ Drag Slider: Normal Desktop vs Live Transparent Overlay" data-es="↔️ Desliza: Escritorio Normal vs Overlay Transparente">↔️ Drag Slider: Normal Desktop vs Live Transparent Overlay</div>
+          <div class="ba-stage">
+            <img src="media/arena_minicasa.png" alt="With Overlay" class="ba-img" />
+            <div class="ba-after" id="baOverlay">
+              <img src="media/arena_boss_4x.png" alt="4x Boss Overlay" class="ba-img" />
+            </div>
+          </div>
+          <input id="baSlider" type="range" min="0" max="100" value="50" class="ba-range" aria-label="Before and after slider" />
+        </div>
+
         <div class="dual-gifs reveal" style="margin-top: 26px;">
-          <div class="gif-card spotlight">
+          <div class="gif-card spotlight" data-gal-item="pc">
             <img src="media/arena_minicasa.png" class="lightbox-img" loading="lazy" decoding="async" alt="Transparent Overlay with Minicasa & 4 Mounds" />
             <div class="gif-cap" data-en="🏠 Transparent Overlay over Desktop: Minicasa & 4 Mounds" data-es="🏠 Overlay Transparente sobre Escritorio: Minicasa y 4 Montículos">🏠 Transparent Overlay over Desktop: Minicasa & 4 Mounds</div>
           </div>
-          <div class="gif-card spotlight">
+          <div class="gif-card spotlight" data-gal-item="pc">
             <img src="media/arena_boss_4x.png" class="lightbox-img" loading="lazy" decoding="async" alt="4x Giant Evolving Boss vs 4 Players" />
             <div class="gif-cap" data-en="👹 4x Giant Evolving Boss vs 76px Players" data-es="👹 Boss Gigante 4x Evolucionado vs Jugadores 76px">👹 4x Giant Evolving Boss vs 76px Players</div>
           </div>
-          <div class="gif-card spotlight">
+          <div class="gif-card spotlight" data-gal-item="gif">
             <img src="media/hook_1_tap_to_battle.gif" class="lightbox-img" loading="lazy" decoding="async" alt="4-Player Live Brawl GIF" />
             <div class="gif-cap" data-en="⚔️ 4-Player Simultaneous LAN Brawl (GIF)" data-es="⚔️ Pelea Simultánea de 4 Jugadores (GIF)">⚔️ 4-Player Simultaneous LAN Brawl (GIF)</div>
           </div>
-          <div class="gif-card spotlight">
+          <div class="gif-card spotlight" data-gal-item="gif">
             <img src="media/hook_2_boss_evolution.gif" class="lightbox-img" loading="lazy" decoding="async" alt="Boss Evolution & 4x Mushroom GIF" />
             <div class="gif-cap" data-en="🧬 Boss Evolution + 4x Giant Mushroom (GIF)" data-es="🧬 Evolución del Boss + Hongo Gigante 4x (GIF)">🧬 Boss Evolution + 4x Giant Mushroom (GIF)</div>
           </div>
@@ -539,6 +581,17 @@
             <summary data-en="Can iPhone / iPad kids join Android kids?" data-es="¿Pueden jugar niños con iPhone/iPad junto a Android?">Can iPhone / iPad kids join Android kids?</summary>
             <p data-en="Yes! iPhone, iPad, and Chromebook players open the Web Controller right here in Safari/Chrome." data-es="¡Sí! Quienes usen iPhone, iPad o Chromebook abren el Mando Web directo en Safari/Chrome.">Yes! iPhone, iPad, and Chromebook players open the Web Controller right here in Safari/Chrome.</p>
           </details>
+          <details class="faq-item">
+            <summary data-en="Minimum PC & Phone Requirements?" data-es="¿Requisitos mínimos de PC y móvil?">Minimum PC & Phone Requirements?</summary>
+            <p data-en="Any Windows 10/11 or Ubuntu 20.04+ PC (2 GB RAM), Android 8.0+, or iOS/iPadOS Safari." data-es="Cualquier PC Windows 10/11 o Ubuntu 20.04+ (2 GB RAM), Android 8.0+ o Safari en iPhone/iPad.">Any Windows 10/11 or Ubuntu 20.04+ PC (2 GB RAM), Android 8.0+, or iOS/iPadOS Safari.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-en="Wi-Fi Troubleshooting (Phones can't see PC)?" data-es="¿Problemas de Wi-Fi (el móvil no ve al PC)?">Wi-Fi Troubleshooting (Phones can't see PC)?</summary>
+            <p data-en="Ensure both devices are on the same Wi-Fi (not Guest network / VPN) and allow UDP 47850 & TCP 47851." data-es="Asegúrate de estar en la misma red Wi-Fi (sin red de invitados ni VPN) y permitir UDP 47850 y TCP 47851.">Ensure both devices are on the same Wi-Fi (not Guest network / VPN) and allow UDP 47850 & TCP 47851.</p>
+          </details>
+        </div>
+        <div style="text-align:center;margin-top:20px;">
+          <button id="printGuideBtn" class="btn btn-ghost" type="button" data-en="🖨️ Print Quick Guide for Birthday / School" data-es="🖨️ Imprimir Guía para Cumpleaños / Colegio">🖨️ Print Quick Guide for Birthday / School</button>
         </div>
       </div>
     </section>
@@ -593,6 +646,14 @@
       <div id="lightboxCaption" class="lb-caption"></div>
     </div>
     <button id="lbNext" class="lb-nav lb-next" type="button" aria-label="Next">▶</button>
+  </div>
+  <div id="quickJumpModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <button id="qjClose" class="modal-close" type="button" aria-label="Close">✕</button>
+      <h3>⌘K Quick Jump</h3>
+      <input id="qjInput" class="mini-trainer-input" style="width:100%;margin:10px 0;" type="search" placeholder="Type: install, pokedex, controller, videos, faq..." />
+      <div id="qjList" class="qj-list"></div>
+    </div>
   </div>
   <button id="backToTop" class="back-to-top" type="button" hidden aria-label="Back to top">⬆️</button>
 
