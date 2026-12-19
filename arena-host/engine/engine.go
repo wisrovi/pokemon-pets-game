@@ -903,17 +903,16 @@ func (e *ArenaEngine) Step(dt float64) {
 	case "ended":
 		e.phaseTimer -= dt
 		if e.phaseTimer <= 0 {
-			minStart := 2
+			// When a battle ends, the Boss always returns home to sleep until bothered again.
 			if e.mode == "boss" {
-				minStart = 1
-			}
-			if len(e.players) >= minStart {
-				e.startCountdownLocked()
-			} else {
-				e.phase = "warm_up"
 				e.mode = "pvp"
 				e.boss = nil
 				e.house.sleeping = true
+			}
+			if len(e.players) >= 2 {
+				e.startCountdownLocked()
+			} else {
+				e.phase = "warm_up"
 				for _, f := range e.players {
 					f.state = "idle"
 					f.hp = f.maxHP
