@@ -48,6 +48,7 @@ type PlayerView struct {
 	Kills         int     `json:"kills"`
 	DamageDealt   int     `json:"damageDealt"`
 	ColorIndex    int     `json:"colorIndex"`
+	NearMoundKind string  `json:"nearMoundKind,omitempty"`
 }
 
 type ProjectileView struct {
