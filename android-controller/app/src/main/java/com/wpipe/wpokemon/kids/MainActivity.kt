@@ -8,16 +8,20 @@ import androidx.compose.runtime.*
 import com.wpipe.wpokemon.kids.data.CollectionStore
 import com.wpipe.wpokemon.kids.data.DiscoveredHost
 import com.wpipe.wpokemon.kids.data.LanClient
+import com.wpipe.wpokemon.kids.data.MobileArenaHost
+import com.wpipe.wpokemon.kids.data.MobileSnapshot
 import com.wpipe.wpokemon.kids.domain.ArenaStateView
 import com.wpipe.wpokemon.kids.domain.HeroCatalog
 import com.wpipe.wpokemon.kids.ui.ControllerScreen
 import com.wpipe.wpokemon.kids.ui.LobbyScreen
+import com.wpipe.wpokemon.kids.ui.MobileArenaScreen
 import com.wpipe.wpokemon.kids.ui.SplashScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val lanClient = LanClient()
+    private val mobileHost = MobileArenaHost()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +43,12 @@ class MainActivity : ComponentActivity() {
                 var wins by remember { mutableIntStateOf(store.wins) }
 
                 var showSplash by remember { mutableStateOf(!autoJoin) }
+                var hostingMobileArena by remember { mutableStateOf(false) }
+                var mobileSnapshot by remember {
+                    mutableStateOf(
+                        MobileSnapshot("warm_up", 0, 0, "", "", "", emptyList(), emptyList(), 1160.0, 620.0)
+                    )
+                }
                 var discoveredHost by remember { mutableStateOf<DiscoveredHost?>(null) }
                 var searchingHost by remember { mutableStateOf(true) }
                 var inArena by remember { mutableStateOf(false) }
@@ -103,6 +113,14 @@ class MainActivity : ComponentActivity() {
 
                 if (showSplash) {
                     SplashScreen(onFinished = { showSplash = false })
+                } else if (hostingMobileArena) {
+                    MobileArenaScreen(
+                        snapshot = mobileSnapshot,
+                        onStopHost = {
+                            mobileHost.stop()
+                            hostingMobileArena = false
+                        }
+                    )
                 } else if (!inArena) {
                     LobbyScreen(
                         playerName = playerName,
@@ -125,7 +143,11 @@ class MainActivity : ComponentActivity() {
                             store.hostIpOverride = it
                         },
                         onRefreshDiscovery = { runDiscovery() },
-                        onEnterArena = { enterArena() }
+                        onEnterArena = { enterArena() },
+                        onStartMobileArena = {
+                            hostingMobileArena = true
+                            mobileHost.start { snap -> mobileSnapshot = snap }
+                        }
                     )
                 } else {
                     ControllerScreen(
@@ -150,6 +172,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         lanClient.disconnect()
+        mobileHost.stop()
         super.onDestroy()
     }
 }
