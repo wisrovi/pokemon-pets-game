@@ -83,7 +83,12 @@
       <button id="swReloadBtn" class="btn btn-sm btn-gold" type="button" data-en="Refresh" data-es="Actualizar">Refresh</button>
     </div>
   </header>
-  <a href="#install" id="mobileInstallFab" class="mobile-fab btn btn-gold" data-en="⬇️ Install PC + APK" data-es="⬇️ Instalar PC + APK">⬇️ Install PC + APK</a>
+  <nav class="mobile-bottom-bar" id="mobileBottomBar" aria-label="Mobile Quick Bar">
+    <a href="#playable-arena">🖥️ <span>Demo</span></a>
+    <a href="#web-controller">📱 <span>Pad</span></a>
+    <a href="#pokedex">🧬 <span>Heroes</span></a>
+    <a href="#install" class="mbb-gold">⬇️ <span>Install</span></a>
+  </nav>
 
   <main>
     <!-- HERO -->
@@ -100,6 +105,7 @@
           <div class="hero-actions">
             <a href="#install" class="btn btn-gold btn-lg glow-btn" data-en="⬇️ Install PC Arena + Phone App" data-es="⬇️ Instalar Arena PC + App Móvil">⬇️ Install PC Arena + Phone App</a>
             <a href="#playable-arena" class="btn btn-ghost btn-lg" data-en="🖥️ Preview Desktop Demo" data-es="🖥️ Ver Demo de Escritorio">🖥️ Preview Desktop Demo</a>
+            <button id="heroTrailerBtn" class="btn btn-ghost btn-lg" type="button" data-en="▶ 15s Trailer" data-es="▶ Tráiler 15s">▶ 15s Trailer</button>
           </div>
           <div class="trust-strip" data-en="🛡️ 100% Free • Zero Ads • Zero Accounts • Works Offline on Home Wi-Fi" data-es="🛡️ 100% Gratis • Cero Anuncios • Sin Cuentas • Funciona Offline en tu Wi-Fi">
             🛡️ 100% Free • Zero Ads • Zero Accounts • Works Offline on Home Wi-Fi
@@ -222,7 +228,10 @@
             </div>
           </div>
           <div id="hofPodium" class="hof-podium"></div>
-          <div id="leaderboardList" class="hof-list">Loading Hall of Fame...</div>
+          <div id="leaderboardList" class="hof-list">
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row"></div>
+          </div>
           <div class="share-bar">
             <button id="copyShareCardBtn" class="mini-link-btn" type="button" data-en="🏆 Copy Score Card" data-es="🏆 Copiar Tarjeta Récord">🏆 Copy Score Card</button>
             <a class="mini-link-btn" target="_blank" rel="noopener" href="https://wa.me/?text=https%3A%2F%2Fwpokemon-kids.wisrovi.dev" data-en="💬 Share on WhatsApp" data-es="💬 Compartir en WhatsApp">💬 Share on WhatsApp</a>
@@ -244,6 +253,11 @@
         <div class="wc-card spotlight reveal">
           <div class="wc-setup">
             <input id="wcName" type="text" placeholder="Player Name / Nombre" value="WebKid" maxlength="16" />
+            <div class="emoji-nicks" id="wcNicks">
+              <button type="button" class="mini-link-btn" data-nick="⚡Leo">⚡Leo</button>
+              <button type="button" class="mini-link-btn" data-nick="🔥Sofia">🔥Sofia</button>
+              <button type="button" class="mini-link-btn" data-nick="💧Mateo">💧Mateo</button>
+            </div>
             <input id="wcIp" type="text" placeholder="Arena IP (e.g. 192.168.1.50)" value="127.0.0.1" />
             <select id="wcSpecie" aria-label="Choose Pokemon">
               <option value="pikachu">⚡ Pikachu</option>
@@ -283,6 +297,10 @@
               <span data-en="Scan on iPhone / iPad" data-es="Escanea en iPhone / iPad">Scan on iPhone / iPad</span>
             </div>
           </div>
+          <details class="help-details" style="margin-top:14px;">
+            <summary data-en="📱 iPhone / iPad: Add to Home Screen & Find Arena IP (15s)" data-es="📱 iPhone / iPad: Añadir a Inicio y Ver IP de la Arena (15s)">📱 iPhone / iPad: Add to Home Screen & Find Arena IP (15s)</summary>
+            <p data-en="1) Check the Arena title bar on your PC for its LAN IP (e.g. 192.168.1.50). 2) In Safari tap Share → Add to Home Screen for full-screen pad mode!" data-es="1) Mira la IP local en la ventana de la Arena en tu PC (ej. 192.168.1.50). 2) En Safari pulsa Compartir → Añadir a pantalla de inicio.">1) Check the Arena title bar on your PC for its LAN IP (e.g. 192.168.1.50). 2) In Safari tap Share → Add to Home Screen for full-screen pad mode!</p>
+          </details>
         </div>
       </div>
     </section>
@@ -511,6 +529,7 @@
               <span data-en="⬇️ Download APK" data-es="⬇️ Descargar APK">⬇️ Download APK</span> (<span data-size="wpokemon-kids-controller.apk">~9.8 MB</span>)
             </a>
             <button id="copyApkBtn" class="mini-link-btn" style="margin-top:8px;" type="button" data-en="📋 Copy APK Link for Kids' Phones" data-es="📋 Copiar enlace APK para los niños">📋 Copy APK Link for Kids' Phones</button>
+            <a id="waApkLink" class="mini-link-btn" style="margin-top:8px;" target="_blank" rel="noopener" href="https://wa.me/?text=Download%20wPokemon%20Kids%20APK%3A%20https%3A%2F%2Fwpokemon-kids-cdn.wisrovi-rodriguez.workers.dev%2Fdownload%2Fwpokemon-kids-controller.apk" data-en="💬 Send APK via WhatsApp" data-es="💬 Enviar APK por WhatsApp">💬 Send APK via WhatsApp</a>
             <small class="compat-note" data-en="Android 8.0+ • Zero Ads" data-es="Android 8.0+ • Cero Anuncios">Android 8.0+ • Zero Ads</small>
             <div class="qr-box">
               <img loading="lazy" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" alt="QR Download APK" />
@@ -533,6 +552,10 @@
               <code id="linuxCmd">curl -fsSL https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.sh | bash</code>
               <button class="copy-btn" data-copy="linuxCmd" type="button" data-en="Copy" data-es="Copiar">Copy</button>
             </div>
+            <details class="help-details">
+              <summary data-en="🛡️ Firewall & 1-Line Uninstall" data-es="🛡️ Firewall y Desinstalación en 1 Línea">🛡️ Firewall & 1-Line Uninstall</summary>
+              <p data-en="Allow LAN ports: 'sudo ufw allow 47850/udp && sudo ufw allow 47851/tcp'. Uninstall anytime: 'rm -f ~/.local/bin/wpokemon-kids-arena'." data-es="Abrir puertos LAN: 'sudo ufw allow 47850/udp && sudo ufw allow 47851/tcp'. Desinstalar: 'rm -f ~/.local/bin/wpokemon-kids-arena'.">Allow LAN ports: 'sudo ufw allow 47850/udp && sudo ufw allow 47851/tcp'. Uninstall anytime: 'rm -f ~/.local/bin/wpokemon-kids-arena'.</p>
+            </details>
           </div>
 
           <div class="install-card spotlight" data-os="windows">
@@ -564,6 +587,10 @@
           </div>
         </div>
         <div id="changelogBox" class="changelog-box reveal"></div>
+        <div id="osStatsLine" class="changelog-box reveal" style="margin-top:10px;"></div>
+        <div style="text-align:center;margin-top:12px;">
+          <a href="https://github.com/wisrovi/pokemon-pets-game/releases" target="_blank" rel="noopener" class="mini-link-btn" data-en="📦 View All GitHub Releases" data-es="📦 Ver Releases en GitHub">📦 View All GitHub Releases</a>
+        </div>
       </div>
     </section>
 
@@ -681,6 +708,13 @@
       <h3>⌘K Quick Jump</h3>
       <input id="qjInput" class="mini-trainer-input" style="width:100%;margin:10px 0;" type="search" placeholder="Type: install, pokedex, controller, videos, faq..." />
       <div id="qjList" class="qj-list"></div>
+    </div>
+  </div>
+  <div id="trailerModal" class="modal-backdrop" hidden>
+    <div class="modal-card" style="max-width:640px;">
+      <button id="trailerClose" class="modal-close" type="button" aria-label="Close">✕</button>
+      <h3 data-en="🎬 wPokemon Kids Arena — 15s Showcase" data-es="🎬 wPokemon Kids Arena — Resumen 15s">🎬 wPokemon Kids Arena — 15s Showcase</h3>
+      <video id="heroTrailerVideo" controls playsinline preload="none" poster="assets/logo.jpg" style="width:100%;border-radius:14px;background:#000;"></video>
     </div>
   </div>
   <button id="backToTop" class="back-to-top" type="button" hidden aria-label="Back to top">⬆️</button>
