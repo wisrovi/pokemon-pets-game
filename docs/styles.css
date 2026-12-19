@@ -161,8 +161,37 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg); color: var(--text); font-size: 1.05rem; cursor: pointer;
 }
 .pad-btn:active { background: var(--gold); color: #000; }
-.mini-status { flex: 1; text-align: center; font-weight: 800; color: var(--gold); font-size: 0.95rem; min-width: 220px; }
-.mini-action-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.mini-status-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 220px; }
+.mini-status { text-align: center; font-weight: 800; color: var(--gold); font-size: 0.95rem; }
+.mini-tour-links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.mini-link-btn {
+  background: var(--ghost-bg); color: var(--accent-link); border: 1px solid var(--border);
+  border-radius: 999px; padding: 3px 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
+}
+.mini-move-cluster { display: flex; align-items: center; gap: 10px; }
+.mini-joystick {
+  width: 68px; height: 68px; border-radius: 50%; background: var(--bg);
+  border: 2px solid var(--border); position: relative; touch-action: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.mini-joy-knob {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--gold);
+  box-shadow: 0 4px 12px rgba(250, 204, 21, 0.4); pointer-events: none;
+  transform: translate(0px, 0px);
+}
+.mini-achievements {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+}
+.ach-pill {
+  font-size: 0.76rem; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--muted); opacity: 0.55;
+}
+.ach-pill.unlocked {
+  border-color: var(--gold); color: var(--gold); opacity: 1;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.22);
+}
+.mini-action-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* Starter Evolution Explorer */
 .starter-pills, .showcase-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 24px; }
