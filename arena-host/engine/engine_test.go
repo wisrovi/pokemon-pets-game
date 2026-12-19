@@ -137,3 +137,26 @@ func TestAttackRageAndUltimate(t *testing.T) {
 		t.Fatalf("expected rage reset and screenShake active after ultimate")
 	}
 }
+
+func TestBossModeAndClickAction(t *testing.T) {
+	eng := NewArenaEngine("BossHost")
+	if got := eng.SetMode("boss"); got != "boss" {
+		t.Fatalf("expected boss mode, got %s", got)
+	}
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	for i := 0; i < 40; i++ {
+		eng.Step(0.1)
+	}
+	snap := eng.Snapshot()
+	if snap.Mode != "boss" || snap.Phase != "fighting" || snap.Boss == nil {
+		t.Fatalf("expected boss fighting phase with boss present, got mode=%s phase=%s boss=%v", snap.Mode, snap.Phase, snap.Boss)
+	}
+	if !eng.TriggerBossClick() {
+		t.Fatal("expected TriggerBossClick to succeed")
+	}
+	eng.Step(0.05)
+	snap = eng.Snapshot()
+	if snap.Boss.Z <= 0 || snap.Boss.ActionText == "" {
+		t.Fatalf("expected boss to jump (z>0) and trigger action text, got z=%.2f action=%q", snap.Boss.Z, snap.Boss.ActionText)
+	}
+}
