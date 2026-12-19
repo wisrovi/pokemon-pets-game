@@ -18,7 +18,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify static web assets and 24 Pokedex sprites
+        run: |
+          for f in docs/index.html docs/styles.css docs/app.js docs/manifest.json docs/robots.txt docs/sitemap.xml docs/.nojekyll; do
+            test -f "$f" || { echo "Missing $f"; exit 1; }
+          done
+          test "$(ls docs/assets/sprites/*.png | wc -l)" -ge 24
   deploy:
+    needs: verify
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
