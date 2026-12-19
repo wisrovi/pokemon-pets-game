@@ -1,0 +1,151 @@
+package com.wpipe.wpokemon.kids
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import com.wpipe.wpokemon.kids.data.CollectionStore
+import com.wpipe.wpokemon.kids.data.DiscoveredHost
+import com.wpipe.wpokemon.kids.data.LanClient
+import com.wpipe.wpokemon.kids.domain.ArenaStateView
+import com.wpipe.wpokemon.kids.domain.HeroCatalog
+import com.wpipe.wpokemon.kids.ui.ControllerScreen
+import com.wpipe.wpokemon.kids.ui.LobbyScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private val lanClient = LanClient()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val store = CollectionStore(applicationContext)
+
+        // Optional QA intent extras for automated multi-emulator testing
+        intent?.getStringExtra("host_ip")?.let { if (it.isNotBlank()) store.hostIpOverride = it }
+        intent?.getStringExtra("player_name")?.let { if (it.isNotBlank()) store.playerName = it }
+        intent?.getStringExtra("specie")?.let { if (it.isNotBlank()) store.selectedSpecie = it }
+        val autoJoin = intent?.getBooleanExtra("auto_join", false) ?: false
+
+        setContent {
+            MaterialTheme {
+                val scope = rememberCoroutineScope()
+                var playerName by remember { mutableStateOf(store.playerName) }
+                var selectedSpecie by remember { mutableStateOf(store.selectedSpecie) }
+                var hostOverride by remember { mutableStateOf(store.hostIpOverride) }
+                var unlockedSpecies by remember { mutableStateOf(store.unlockedSpecies()) }
+                var wins by remember { mutableIntStateOf(store.wins) }
+
+                var discoveredHost by remember { mutableStateOf<DiscoveredHost?>(null) }
+                var searchingHost by remember { mutableStateOf(true) }
+                var inArena by remember { mutableStateOf(false) }
+                var arenaState by remember { mutableStateOf(ArenaStateView()) }
+                var lastEndedMatch by remember { mutableIntStateOf(-1) }
+                var newlyUnlockedSpecie by remember { mutableStateOf<String?>(null) }
+
+                fun runDiscovery() {
+                    scope.launch {
+                        searchingHost = true
+                        discoveredHost = lanClient.discoverHost(hostOverride)
+                        searchingHost = false
+                    }
+                }
+
+                fun enterArena() {
+                    val host = discoveredHost ?: return
+                    val hero = HeroCatalog.findBySpecie(selectedSpecie)
+                    lanClient.connect(
+                        hostIp = host.hostIp,
+                        wsPort = host.wsPort,
+                        onState = { nextState ->
+                            arenaState = nextState
+                            if (nextState.phase == "ended" && nextState.matchNumber != lastEndedMatch) {
+                                lastEndedMatch = nextState.matchNumber
+                                val won = nextState.winnerId == store.playerId
+                                val unlocked = store.recordBattleAndUnlock(won)
+                                unlockedSpecies = store.unlockedSpecies()
+                                wins = store.wins
+                                newlyUnlockedSpecie = unlocked
+                            } else if (nextState.phase != "ended") {
+                                newlyUnlockedSpecie = null
+                            }
+                        },
+                        onConnected = {
+                            lanClient.joinArena(
+                                playerId = store.playerId,
+                                playerName = playerName,
+                                specie = hero.specie,
+                                element = hero.element
+                            )
+                            inArena = true
+                        },
+                        onDisconnected = {
+                            inArena = false
+                        }
+                    )
+                }
+
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        if (!inArena) {
+                            discoveredHost = lanClient.discoverHost(hostOverride)
+                            searchingHost = false
+                            if (autoJoin && discoveredHost != null) {
+                                enterArena()
+                            }
+                        }
+                        delay(2500L)
+                    }
+                }
+
+                if (!inArena) {
+                    LobbyScreen(
+                        playerName = playerName,
+                        onNameChange = {
+                            playerName = it
+                            store.playerName = it
+                        },
+                        selectedSpecie = selectedSpecie,
+                        onSelectSpecie = {
+                            selectedSpecie = it
+                            store.selectedSpecie = it
+                        },
+                        unlockedSpecies = unlockedSpecies,
+                        wins = wins,
+                        discoveredHost = discoveredHost,
+                        searchingHost = searchingHost,
+                        hostOverride = hostOverride,
+                        onHostOverrideChange = {
+                            hostOverride = it
+                            store.hostIpOverride = it
+                        },
+                        onRefreshDiscovery = { runDiscovery() },
+                        onEnterArena = { enterArena() }
+                    )
+                } else {
+                    ControllerScreen(
+                        myPlayerId = store.playerId,
+                        mySpecie = selectedSpecie,
+                        myName = playerName,
+                        arenaState = arenaState,
+                        newlyUnlockedSpecie = newlyUnlockedSpecie,
+                        onMove = { dx, dy, force -> lanClient.sendMove(store.playerId, dx, dy, force) },
+                        onAttack = { lanClient.sendAttack(store.playerId) },
+                        onUltimate = { lanClient.sendUltimate(store.playerId) },
+                        onExitArena = {
+                            lanClient.leaveArena(store.playerId)
+                            lanClient.disconnect()
+                            inArena = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        lanClient.disconnect()
+        super.onDestroy()
+    }
+}
