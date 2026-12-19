@@ -67,6 +67,7 @@
         <button id="pwaInstallBtn" class="lang-btn" type="button" hidden data-en="📲 App" data-es="📲 App">📲 App</button>
         <button id="quickJumpBtn" class="lang-btn" type="button" title="Quick Search (Ctrl+K)">⌘K</button>
         <button id="a11yToggle" class="lang-btn" type="button" title="High Contrast / Dyslexia Font">Aa</button>
+        <button id="partyToggle" class="lang-btn" type="button" title="Party Theme">🎉</button>
         <button id="themeToggle" class="lang-btn" type="button" title="Toggle Light/Dark">☀️</button>
         <select id="langSelect" class="lang-btn" aria-label="Language">
           <option value="en">EN</option>
@@ -96,6 +97,7 @@
       <div class="container hero-grid">
         <div class="hero-copy reveal">
           <div class="pill pulse-pill" data-en="🖥️ Desktop Arena (Windows / Ubuntu) + 📱 Phone Summon Controllers • Ages 5+" data-es="🖥️ Arena de Escritorio (Windows / Ubuntu) + 📱 Móviles Invocadores • 5+ Años">🖥️ Desktop Arena (Windows / Ubuntu) + 📱 Phone Summon Controllers • Ages 5+</div>
+          <span class="new-badge" data-en="✨ NEW v1.2" data-es="✨ NUEVO v1.2">✨ NEW v1.2</span>
           <h1 class="gradient-title" data-en="Install on Your PC.<br/>Summon Pokémon from Your Phone." data-es="Instala en tu Ordenador.<br/>Invoca Pokémon desde tu Móvil.">
             Install on Your PC.<br/>Summon Pokémon from Your Phone.
           </h1>
@@ -291,6 +293,7 @@
               <button id="wcAttackBtn" class="btn btn-red btn-lg" type="button">⚔️ ATTACK</button>
               <button id="wcDigBtn" class="btn btn-blue btn-lg" type="button">⛏ DIG</button>
               <button id="wcSuperBtn" class="btn btn-gold btn-lg" type="button" disabled>⚡ SUPER!</button>
+              <button id="wcShareUrlBtn" class="btn btn-ghost" type="button" data-en="🔗 Share Pad" data-es="🔗 Compartir Mando">🔗 Share Pad</button>
             </div>
             <div class="wc-qr-box">
               <img id="wcQrImg" src="" alt="QR Web Controller" width="96" height="96" />
@@ -552,6 +555,7 @@
               <code id="linuxCmd">curl -fsSL https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.sh | bash</code>
               <button class="copy-btn" data-copy="linuxCmd" type="button" data-en="Copy" data-es="Copiar">Copy</button>
             </div>
+            <button id="copySudoBtn" class="mini-link-btn" style="margin-top:6px;" type="button" data-en="🔐 Copy with sudo" data-es="🔐 Copiar con sudo">🔐 Copy with sudo</button>
             <details class="help-details">
               <summary data-en="🛡️ Firewall & 1-Line Uninstall" data-es="🛡️ Firewall y Desinstalación en 1 Línea">🛡️ Firewall & 1-Line Uninstall</summary>
               <p data-en="Allow LAN ports: 'sudo ufw allow 47850/udp && sudo ufw allow 47851/tcp'. Uninstall anytime: 'rm -f ~/.local/bin/wpokemon-kids-arena'." data-es="Abrir puertos LAN: 'sudo ufw allow 47850/udp && sudo ufw allow 47851/tcp'. Desinstalar: 'rm -f ~/.local/bin/wpokemon-kids-arena'.">Allow LAN ports: 'sudo ufw allow 47850/udp && sudo ufw allow 47851/tcp'. Uninstall anytime: 'rm -f ~/.local/bin/wpokemon-kids-arena'.</p>
@@ -588,6 +592,7 @@
         </div>
         <div id="changelogBox" class="changelog-box reveal"></div>
         <div id="osStatsLine" class="changelog-box reveal" style="margin-top:10px;"></div>
+        <div class="changelog-box reveal" style="margin-top:10px;" data-en="✅ Tested on: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS" data-es="✅ Probado en: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS">✅ Tested on: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS</div>
         <div style="text-align:center;margin-top:12px;">
           <a href="https://github.com/wisrovi/pokemon-pets-game/releases" target="_blank" rel="noopener" class="mini-link-btn" data-en="📦 View All GitHub Releases" data-es="📦 Ver Releases en GitHub">📦 View All GitHub Releases</a>
         </div>
@@ -635,7 +640,11 @@
           </details>
           <details class="faq-item">
             <summary data-en="Wi-Fi Troubleshooting (Phones can't see PC)?" data-es="¿Problemas de Wi-Fi (el móvil no ve al PC)?">Wi-Fi Troubleshooting (Phones can't see PC)?</summary>
-            <p data-en="Ensure both devices are on the same Wi-Fi (not Guest network / VPN) and allow UDP 47850 & TCP 47851." data-es="Asegúrate de estar en la misma red Wi-Fi (sin red de invitados ni VPN) y permitir UDP 47850 y TCP 47851.">Ensure both devices are on the same Wi-Fi (not Guest network / VPN) and allow UDP 47850 & TCP 47851.</p>
+            <p data-en="Ensure both devices are on the same Wi-Fi (not Guest network / VPN) and allow UDP 47850 & TCP 47851." data-es="Asegúrate de estar en la misma red Wi-Fi (sin red de invitados ni VPN) y permitir UDP 47850 y TCP 47851.">Ensure both devices are on the same Wi-Fi (not Guest network / VPN) and allow UDP 47850 y TCP 47851.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-en="🏫 School & Workshop Checklist (10 Students)" data-es="🏫 Checklist para Colegios y Talleres (10 Alumnos)">🏫 School & Workshop Checklist (10 Students)</summary>
+            <p data-en="1) Connect classroom PC to projector & Wi-Fi. 2) Launch wpokemon-kids-arena. 3) Share the Web Controller QR on the board so students join from Chromebooks or tablets." data-es="1) Conecta el PC del aula al proyector y Wi-Fi. 2) Abre wpokemon-kids-arena. 3) Muestra el QR del Mando Web en la pizarra para que entren desde Chromebook o tablet.">1) Connect classroom PC to projector & Wi-Fi. 2) Launch wpokemon-kids-arena. 3) Share the Web Controller QR on the board so students join from Chromebooks or tablets.</p>
           </details>
         </div>
         <div style="text-align:center;margin-top:20px;">
@@ -674,7 +683,7 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>wPokemon Kids Arena • <a href="mailto:wpokemon-kids@wisrovi.dev">wpokemon-kids@wisrovi.dev</a> • <a href="https://github.com/wisrovi/pokemon-pets-game" target="_blank" rel="noopener">GitHub</a> • <a href="https://wisrovi.dev" target="_blank" rel="noopener">wisrovi.dev</a></span>
+      <span>wPokemon Kids Arena • Built with Go + Kotlin + Ebitengine • <a href="mailto:wpokemon-kids@wisrovi.dev">wpokemon-kids@wisrovi.dev</a> • <a href="https://github.com/wisrovi/pokemon-pets-game" target="_blank" rel="noopener">GitHub</a> • <a href="https://wisrovi.dev" target="_blank" rel="noopener">wisrovi.dev</a></span>
       <span><button id="privacyBtn" class="mini-link-btn" type="button" data-en="🔒 Zero-Tracking Privacy" data-es="🔒 Privacidad Cero Rastreo">🔒 Zero-Tracking Privacy</button> • GitHub Pages + Cloudflare R2/D1</span>
     </div>
   </footer>
