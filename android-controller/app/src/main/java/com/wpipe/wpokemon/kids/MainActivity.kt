@@ -9,6 +9,7 @@ import com.wpipe.wpokemon.kids.data.CollectionStore
 import com.wpipe.wpokemon.kids.data.DiscoveredHost
 import com.wpipe.wpokemon.kids.data.LanClient
 import com.wpipe.wpokemon.kids.data.MobileArenaHost
+import com.wpipe.wpokemon.kids.data.MobileBoss
 import com.wpipe.wpokemon.kids.data.MobileSnapshot
 import com.wpipe.wpokemon.kids.domain.ArenaStateView
 import com.wpipe.wpokemon.kids.domain.HeroCatalog
@@ -46,7 +47,7 @@ class MainActivity : ComponentActivity() {
                 var hostingMobileArena by remember { mutableStateOf(false) }
                 var mobileSnapshot by remember {
                     mutableStateOf(
-                        MobileSnapshot("warm_up", 0, 0, "", "", "", emptyList(), emptyList(), 1160.0, 620.0)
+                        MobileSnapshot("pvp", "warm_up", 0, 0, "", "", "", emptyList(), emptyList(), 1160.0, 620.0, MobileBoss(false, 640.0, 260.0, 350, 350, false))
                     )
                 }
                 var discoveredHost by remember { mutableStateOf<DiscoveredHost?>(null) }
@@ -116,6 +117,8 @@ class MainActivity : ComponentActivity() {
                 } else if (hostingMobileArena) {
                     MobileArenaScreen(
                         snapshot = mobileSnapshot,
+                        localIp = mobileHost.localIpAddress(),
+                        onToggleMode = { mobileHost.toggleMode() },
                         onStopHost = {
                             mobileHost.stop()
                             hostingMobileArena = false
