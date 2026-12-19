@@ -23,22 +23,24 @@ for (const m of html.matchAll(/(?:src|href)="(assets\/[^"]+|media\/[^"]+|offline
 console.log("All local assets, manifest.json & sitemap.xml valid.");
 '
 
-echo "[3/5] Checking Cloudflare R2 download endpoint (HEAD 200)..."
-curl -fsSI "https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/version.json" >/dev/null
-echo "R2 version.json reachable (HTTP 200)."
+echo "[3/5] Checking Cloudflare R2 download endpoints (HEAD 200)..."
+for f in version.json wpokemon-kids-controller.apk wpokemon-kids-arena-linux-x64 wpokemon-kids-arena-win-x64.exe; do
+  curl -fsSI "https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/$f" >/dev/null
+done
+echo "All R2 release artifacts reachable (HTTP 200)."
 
 echo "[4/5] Running headless Chrome DOM & console error audit..."
-python3 -m http.server 18931 --directory docs >/tmp/verify_http.log 2>&1 &
+python3 -m http.server 18932 --directory docs >/tmp/verify_http.log 2>&1 &
 SRV_PID=$!
 trap 'kill $SRV_PID 2>/dev/null || true' EXIT
 sleep 0.6
 
 DOM_COUNT=$(google-chrome --headless --disable-gpu --no-sandbox --enable-logging=stderr --v=0 \
-  --virtual-time-budget=2500 --dump-dom "http://127.0.0.1:18931/" 2>/tmp/verify_chrome.log \
-  | grep -cE "scrollProgress|pokedexSort|randomTeamBtn|privacyModal|offlineBanner|wcPingBtn|heroTrailerBtn|mobileBottomBar")
+  --virtual-time-budget=2500 --dump-dom "http://127.0.0.1:18932/" 2>/tmp/verify_chrome.log \
+  | grep -cE "scrollProgress|pokedexSort|randomTeamBtn|privacyModal|offlineBanner|wcPingBtn|heroTrailerBtn|mobileBottomBar|partyToggle|copySudoBtn")
 
-if [ "$DOM_COUNT" -lt 8 ]; then
-  echo "DOM check failed: expected >=8 matches, got $DOM_COUNT"
+if [ "$DOM_COUNT" -lt 10 ]; then
+  echo "DOM check failed: expected >=10 matches, got $DOM_COUNT"
   exit 1
 fi
 
@@ -48,4 +50,4 @@ if grep -qiE "Uncaught|SyntaxError|ReferenceError|TypeError" /tmp/verify_chrome.
   exit 1
 fi
 
-echo "[5/5] Verification PASSED (DOM_COUNT=$DOM_COUNT, 0 JS errors)."
+echo "[5/5] Verification PASSED (DOM_COUNT=$DOM_COUNT, 0 JS errors, docs size=$(du -sh docs | cut -f1))."
