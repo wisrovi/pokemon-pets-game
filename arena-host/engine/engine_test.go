@@ -325,3 +325,30 @@ func TestBossReturnsHomeAfterBattleEnds(t *testing.T) {
 		t.Fatalf("expected Boss to return home and sleep after battle ends, got mode=%s sleeping=%v boss=%v", snap.Mode, snap.House.Sleeping, snap.Boss)
 	}
 }
+
+func TestAttackHouseDoesNotTeleportPlayers(t *testing.T) {
+	eng := NewArenaEngine("NoTeleportHost")
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	// Position p1 right in front of the Minicasa in warm_up
+	eng.mu.Lock()
+	targetX := eng.house.x - 110
+	targetY := eng.house.y
+	eng.players["p1"].x = targetX
+	eng.players["p1"].y = targetY
+	eng.players["p1"].facingX = 1
+	eng.players["p1"].facingY = 0
+	eng.mu.Unlock()
+
+	eng.TriggerAttack("p1")
+	for i := 0; i < 10; i++ {
+		eng.Step(0.05)
+	}
+	snap := eng.Snapshot()
+	if snap.Mode != "boss" || snap.Phase != "fighting" || snap.House.Sleeping {
+		t.Fatalf("expected boss fight to start in place when hitting house, got mode=%s phase=%s sleeping=%v", snap.Mode, snap.Phase, snap.House.Sleeping)
+	}
+	p1 := snap.Players[0]
+	if math.Abs(p1.X-targetX) > 25 || math.Abs(p1.Y-targetY) > 25 {
+		t.Fatalf("expected player NOT to teleport to center (wanted near %.1f,%.1f, got %.1f,%.1f)", targetX, targetY, p1.X, p1.Y)
+	}
+}
