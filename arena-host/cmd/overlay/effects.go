@@ -406,6 +406,12 @@ func drawDirtMound(dst *ebiten.Image, cx, cy float32, kind string, empty, diggin
 		mainCol = color.RGBA{239, 68, 68, 240}
 		darkCol = color.RGBA{185, 28, 28, 240}
 		speckCol = color.RGBA{253, 224, 71, 245}
+	case "boss_evo":
+		mainCol = color.RGBA{168, 85, 247, 245}
+		darkCol = color.RGBA{107, 33, 168, 245}
+		speckCol = color.RGBA{250, 204, 21, 255}
+		pulseR := float32(13.0 + math.Sin(elapsed*5)*2.0)
+		vector.StrokeCircle(dst, cx, cy+2, pulseR, 1.8, color.RGBA{250, 204, 21, 210}, true)
 	default: // brown
 		mainCol = color.RGBA{161, 98, 7, 240}
 		darkCol = color.RGBA{113, 63, 18, 240}
