@@ -605,8 +605,12 @@ a { color: inherit; text-decoration: none; }
   background-image: radial-gradient(circle at 20% 20%, rgba(250, 204, 21, 0.08), transparent 40%),
                     radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.1), transparent 40%);
 }
+.print-only-flyer { display: none; text-align: center; padding: 20px; border: 2px dashed #000; margin-bottom: 20px; }
+.video-desc-text { margin-top: 8px; font-size: 0.86rem; color: var(--muted); text-align: center; }
+.top-stat-tag { display: inline-block; font-size: 0.68rem; font-weight: 900; color: var(--gold); margin-top: 2px; }
 @media print {
-  header, footer, #bgParticles, #playable-arena, #videos, #contact, .back-to-top, .mobile-fab { display: none !important; }
+  .print-only-flyer { display: block !important; }
+  header, footer, #bgParticles, #playable-arena, #videos, #contact, .back-to-top, .mobile-fab, .mobile-bottom-bar { display: none !important; }
   body { background: #fff !important; color: #000 !important; }
 }
 
