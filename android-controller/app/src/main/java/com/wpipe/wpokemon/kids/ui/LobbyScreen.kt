@@ -1,5 +1,8 @@
 package com.wpipe.wpokemon.kids.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +40,8 @@ fun LobbyScreen(
     hostOverride: String,
     onHostOverrideChange: (String) -> Unit,
     onRefreshDiscovery: () -> Unit,
-    onEnterArena: () -> Unit
+    onEnterArena: () -> Unit,
+    onStartMobileArena: () -> Unit
 ) {
     var showSettings by remember { mutableStateOf(false) }
 
@@ -120,10 +125,28 @@ fun LobbyScreen(
                     val unlocked = hero.specie in unlockedSpecies
                     val isSelected = hero.specie.equals(selectedSpecie, ignoreCase = true)
                     val accent = Color(hero.badgeColorHex)
+                    val cardScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.07f else 0.96f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "cardScale"
+                    )
+                    val elemEmoji = when (hero.element.lowercase()) {
+                        "electric" -> "⚡"
+                        "fire" -> "🔥"
+                        "water" -> "💧"
+                        "grass" -> "🌿"
+                        "ice" -> "❄️"
+                        "psychic" -> "🔮"
+                        "dragon" -> "🐉"
+                        "dark" -> "🌑"
+                        "fighting" -> "🥊"
+                        else -> "⭐"
+                    }
                     Box(
                         modifier = Modifier
-                            .width(120.dp)
-                            .height(145.dp)
+                            .width(122.dp)
+                            .height(148.dp)
+                            .scale(cardScale)
                             .clip(RoundedCornerShape(18.dp))
                             .background(if (isSelected) Color(0xFF1E3A8A) else Color(0xFF1E293B))
                             .border(
@@ -147,7 +170,7 @@ fun LobbyScreen(
                                 maxLines = 1
                             )
                             Text(
-                                text = hero.element.uppercase(),
+                                text = "$elemEmoji ${hero.element.uppercase()}",
                                 color = accent,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 11.sp
@@ -161,7 +184,7 @@ fun LobbyScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
                     value = playerName,
@@ -174,15 +197,26 @@ fun LobbyScreen(
                         focusedBorderColor = Color(0xFFFACC15),
                         unfocusedBorderColor = Color(0xFF475569)
                     ),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(0.85f)
                 )
 
+                val funNames = remember { listOf("Rayo", "Fuego", "Chispa", "Estrella", "Trueno", "Cometa", "Ninja") }
+                IconButton(
+                    onClick = { onNameChange(funNames.random()) },
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF334155))
+                ) {
+                    Text("🎲", fontSize = 24.sp)
+                }
+
                 Button(
-                    onClick = onEnterArena,
-                    enabled = discoveredHost != null,
+                    onClick = {
+                        if (discoveredHost != null) onEnterArena() else onStartMobileArena()
+                    },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF22C55E),
-                        disabledContainerColor = Color(0xFF334155)
+                        containerColor = if (discoveredHost != null) Color(0xFF22C55E) else Color(0xFF7C3AED)
                     ),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
@@ -190,9 +224,9 @@ fun LobbyScreen(
                         .height(64.dp)
                 ) {
                     Text(
-                        text = if (discoveredHost != null) "⚔ ¡ENVIAR A LA ARENA!" else "BUSCANDO ARENA...",
+                        text = if (discoveredHost != null) "⚔ ¡ENVIAR A LA ARENA!" else "📱 USAR ESTE MÓVIL COMO ARENA",
                         color = Color.White,
-                        fontSize = 20.sp,
+                        fontSize = if (discoveredHost != null) 20.sp else 16.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
