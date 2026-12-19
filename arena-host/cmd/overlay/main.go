@@ -436,7 +436,11 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		vector.StrokeRect(screen, m+float32(shakeX), m+float32(shakeY), float32(g.screenW)-2*m, float32(g.screenH)-2*m, 4.0, color.RGBA{239, 68, 68, 190}, true)
 	}
 
-	// 1b. Corner Minicasa (Boss sleeps inside until combat noise wakes it!)
+	// 1b. Corner Minicasa + Garden Dirt Mounds
+	for _, m := range snap.Mounds {
+		mx, my := g.toScreen(m.X, m.Y, sx, sy, shakeX, shakeY)
+		drawDirtMound(screen, mx, my, m.Shiny, m.Digging, g.elapsed)
+	}
 	if snap.House != nil {
 		hx, hy := g.toScreen(snap.House.X, snap.House.Y, sx, sy, shakeX, shakeY)
 		drawMinicasa(screen, hx, hy, snap.House.Sleeping, snap.House.Shaking, g.elapsed)
