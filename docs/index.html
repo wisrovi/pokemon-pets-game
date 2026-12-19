@@ -4,11 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>wPokemon Kids Arena — Your phone is the controller, your screen is the arena</title>
-  <meta name="description" content="Turn your computer or a third phone into an interactive Pokémon battle arena. Kids use their Android phones as controllers over Wi-Fi or Hotspot. No accounts, no cables!" />
+  <meta name="description" content="Turn your computer or a third phone into an interactive 60 FPS Pokémon battle arena. Kids use Android phones as wireless controllers over Wi-Fi or Hotspot. Zero ads, zero accounts." />
   <link rel="icon" type="image/jpeg" href="assets/icon.jpg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <canvas id="bgParticles" aria-hidden="true"></canvas>
+
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="#" class="brand">
@@ -16,8 +18,10 @@
         <span>wPokemon Kids Arena</span>
       </a>
       <nav class="nav">
-        <a href="#modos" data-en="Game Modes" data-es="Modos de Juego">Game Modes</a>
-        <a href="#hotspot" data-en="No PC (Hotspot)" data-es="Sin PC (Hotspot)">No PC (Hotspot)</a>
+        <a href="#arena-live" data-en="Live Arena" data-es="Arena en Vivo">Live Arena</a>
+        <a href="#android-app" data-en="Android App" data-es="App Android">Android App</a>
+        <a href="#mounds" data-en="4 Mounds & Boss" data-es="4 Montículos y Boss">4 Mounds & Boss</a>
+        <a href="#hotspot" data-en="3-Phone Hotspot" data-es="Hotspot 3 Móviles">3-Phone Hotspot</a>
         <a href="#install" class="btn btn-sm btn-gold" data-en="⬇️ Install" data-es="⬇️ Instalar">⬇️ Install</a>
         <button id="themeToggle" class="lang-btn" type="button" title="Toggle Light/Dark">☀️</button>
         <button id="langToggle" class="lang-btn" type="button">ES</button>
@@ -26,61 +30,174 @@
   </header>
 
   <main>
+    <!-- HERO -->
     <section class="hero">
       <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="pill" data-en="🎮 Ages 5+ • 100% Local Wi-Fi" data-es="🎮 Para niños de 5+ años • 100% Wi-Fi Local">🎮 Ages 5+ • 100% Local Wi-Fi</div>
-          <h1 data-en="Your screen is the Arena.<br/>Their phones are the Controllers." data-es="Tu pantalla es la Arena.<br/>Sus móviles son los Mandos.">
-            Your screen is the Arena.<br/>Their phones are the Controllers.
+        <div class="hero-copy reveal">
+          <div class="pill pulse-pill" data-en="⚡ 60 FPS LAN + 3-Phone Hotspot • Ages 5+" data-es="⚡ LAN 60 FPS + Hotspot 3 Móviles • 5+ Años">⚡ 60 FPS LAN + 3-Phone Hotspot • Ages 5+</div>
+          <h1 class="gradient-title" data-en="Your Screen is the Arena.<br/>Their Phones are the Controllers." data-es="Tu Pantalla es la Arena.<br/>Sus Móviles son los Mandos.">
+            Your Screen is the Arena.<br/>Their Phones are the Controllers.
           </h1>
-          <p class="lead" data-en="Up to 10 kids playing together in the living room, or anywhere using a 3rd phone's Hotspot. No accounts, no ads, 1-click setup." data-es="Hasta 10 niños jugando a la vez en el mismo salón, o fuera de casa usando un tercer móvil con Hotspot. Sin registros, sin anuncios y en 1 clic.">
-            Up to 10 kids playing together in the living room, or anywhere using a 3rd phone's Hotspot. No accounts, no ads, 1-click setup.
+          <p class="lead" data-en="Up to 10 kids battling simultaneously on your PC overlay—or anywhere outdoors using a 3rd phone's Wi-Fi Hotspot. Random evolving Bosses, 4 treasure mounds, zero ads, and 1-tap play." data-es="Hasta 10 niños peleando a la vez sobre tu ordenador, o fuera de casa usando el Hotspot de un tercer móvil. Bosses aleatorios que evolucionan, 4 montículos de tesoros, cero anuncios y juego en 1 toque.">
+            Up to 10 kids battling simultaneously on your PC overlay—or anywhere outdoors using a 3rd phone's Wi-Fi Hotspot. Random evolving Bosses, 4 treasure mounds, zero ads, and 1-tap play.
           </p>
           <div class="hero-actions">
-            <a href="#install" class="btn btn-gold btn-lg" data-en="🚀 Download & Install Now" data-es="🚀 Descargar e Instalar Ahora">🚀 Download & Install Now</a>
-            <a href="#hotspot" class="btn btn-ghost btn-lg" data-en="📱 Play with 3 Phones (No PC)" data-es="📱 Jugar con 3 Móviles sin PC">📱 Play with 3 Phones (No PC)</a>
+            <a href="#install" class="btn btn-gold btn-lg glow-btn" data-en="🚀 Download & Install Now" data-es="🚀 Descargar e Instalar Ahora">🚀 Download & Install Now</a>
+            <a href="#arena-live" class="btn btn-ghost btn-lg" data-en="🎬 Watch Live Gameplay" data-es="🎬 Ver Gameplay en Vivo">🎬 Watch Live Gameplay</a>
+          </div>
+          <div class="trust-row">
+            <span data-en="✅ 0 Ads" data-es="✅ 0 Anuncios">✅ 0 Ads</span>
+            <span data-en="✅ 0 Accounts" data-es="✅ 0 Cuentas">✅ 0 Accounts</span>
+            <span data-en="✅ 100% Offline LAN" data-es="✅ 100% Wi-Fi Local">✅ 100% Offline LAN</span>
+            <span data-en="✅ 2–10 Players" data-es="✅ 2–10 Jugadores">✅ 2–10 Players</span>
           </div>
           <div class="meta-line" id="versionBadge">Loading latest version from Cloudflare...</div>
         </div>
-        <div class="hero-visual">
-          <img src="assets/logo.jpg" alt="wPokemon Kids Arena Logo" class="hero-logo" />
+
+        <div class="hero-visual reveal">
+          <div class="hero-stage">
+            <img src="assets/logo.jpg" alt="wPokemon Kids Arena" class="hero-logo float-slow" />
+            <div class="floating-chip chip-tl">⚡ Pikachu • ⚡ ¡SÚPER!</div>
+            <div class="floating-chip chip-tr">👹 4x Giant Boss</div>
+            <div class="floating-chip chip-bl">⛏ Red Mound: EVOLVE!</div>
+            <div class="floating-chip chip-br">⭐⭐⭐ 3-Star Victory</div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="modos" class="section">
+    <!-- INTERACTIVE ARENA LIVE SHOWCASE -->
+    <section id="arena-live" class="section section-alt">
       <div class="container">
-        <h2 class="section-title" data-en="✨ Built to excite from second 1" data-es="✨ Pensado para emocionar desde el segundo 1">✨ Built to excite from second 1</h2>
-        <div class="cards-3">
-          <article class="card">
-            <div class="card-emoji">⚡🔥💧</div>
-            <h3 data-en="Kid-Friendly Controller" data-es="Mando Súper Intuitivo">Kid-Friendly Controller</h3>
-            <p data-en="Arcade splash sound, big element emoji cards, 🎲 random name button, and pulsing ⚡ SUPER! attack." data-es="Splash con sonido arcade, cartas grandes con emojis de elemento, botón 🎲 para nombre aleatorio y súper ataque ⚡ ¡SÚPER! pulsante.">
-              Arcade splash sound, big element emoji cards, 🎲 random name button, and pulsing ⚡ SUPER! attack.
+        <h2 class="section-title reveal" data-en="🔥 See the Arena in Action" data-es="🔥 Mira la Arena en Acción">🔥 See the Arena in Action</h2>
+        <p class="section-sub reveal" data-en="Switch tabs to explore PvP brawls, Minicasa Boss raids, 4x Giant Mushroom powerups, and the Android controller." data-es="Cambia de pestaña para ver peleas PvP, incursiones de la Minicasa, el Hongo Gigante 4x y el mando Android.">
+          Switch tabs to explore PvP brawls, Minicasa Boss raids, 4x Giant Mushroom powerups, and the Android controller.
+        </p>
+
+        <div class="showcase-tabs reveal" role="tablist">
+          <button class="tab-btn active" data-tab="brawl" type="button" data-en="⚔ 4-Player Brawl" data-es="⚔ Pelea 4 Jugadores">⚔ 4-Player Brawl</button>
+          <button class="tab-btn" data-tab="boss" type="button" data-en="👹 Evolving Boss 4x" data-es="👹 Boss Evolucionando 4x">👹 Evolving Boss 4x</button>
+          <button class="tab-btn" data-tab="minicasa" type="button" data-en="🏠 Minicasa & Mounds" data-es="🏠 Minicasa y Montículos">🏠 Minicasa & Mounds</button>
+          <button class="tab-btn" data-tab="mobile" type="button" data-en="📱 Phone Controller" data-es="📱 Mando Móvil">📱 Phone Controller</button>
+        </div>
+
+        <div class="showcase-stage reveal">
+          <div class="showcase-media">
+            <img id="showcaseGif" src="media/hook_1_tap_to_battle.gif" alt="wPokemon Kids Arena Gameplay" />
+          </div>
+          <div class="showcase-info">
+            <span class="os-badge" id="showcaseTag">REAL-TIME 60 FPS</span>
+            <h3 id="showcaseTitle" data-en="Instant 1-Tap Multiplayer Brawls" data-es="Peleas Multijugador en 1 Toque">Instant 1-Tap Multiplayer Brawls</h3>
+            <p id="showcaseDesc" data-en="Up to 10 kids join over Wi-Fi with zero typing. Neon elemental projectiles, hit-sparks, screen shake, and a pulsing golden ⚡ SUPER! button keep everyone hooked." data-es="Hasta 10 niños se conectan por Wi-Fi sin escribir nada. Proyectiles elementales neón, chispas de impacto, vibración y un botón dorado pulsante ⚡ ¡SÚPER!">
+              Up to 10 kids join over Wi-Fi with zero typing. Neon elemental projectiles, hit-sparks, screen shake, and a pulsing golden ⚡ SUPER! button keep everyone hooked.
             </p>
-          </article>
-          <article class="card">
-            <div class="card-emoji">🏠🍄🧬</div>
-            <h3 data-en="Random Boss, Minicasa & 4 Mounds" data-es="Boss Aleatorio, Minicasa y 4 Montículos">Random Boss, Minicasa & 4 Mounds</h3>
-            <p data-en="A unique random Boss rests in its Minicasa. Wake it up to fight in-place: dig green, brown, or red mounds while the Boss uses its exclusive purple mound to evolve—and returns to sleep after battle." data-es="Un Boss único (nunca repetido) descansa en su casita. Despiértalo para pelear en el sitio sin teletransportes: excava montículos verde, marrón o rojo, mientras el Boss usa su 4.º montículo morado para evolucionar y vuelve a dormir al acabar.">
-              A unique random Boss rests in its Minicasa. Wake it up to fight in-place: dig green, brown, or red mounds while the Boss uses its exclusive purple mound to evolve—and returns to sleep after battle.
-            </p>
-          </article>
-          <article class="card">
-            <div class="card-emoji">⭐⭐⭐</div>
-            <h3 data-en="Zero Reading Required" data-es="Cero Lectura Obligatoria">Zero Reading Required</h3>
-            <p data-en="The attack button morphs into ⛏ HEAL / EVOLVE / RAGE near mounds and celebrates every win with 3 golden stars." data-es="El botón de ataque cambia automáticamente a ⛏ CURAR / EVOL. / FURIA al pisar un montículo y celebra cada victoria con 3 estrellas doradas.">
-              The attack button morphs into ⛏ HEAL / EVOLVE / RAGE near mounds and celebrates every win with 3 golden stars.
-            </p>
-          </article>
+            <div class="showcase-pills">
+              <span>🎯 Smart Aim-Assist</span>
+              <span>🛡️ Respawn Shield</span>
+              <span>🌟 3-Star Victory</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="hotspot" class="section section-alt">
+    <!-- INSIDE THE ANDROID APP -->
+    <section id="android-app" class="section">
       <div class="container">
-        <h2 class="section-title" data-en="📱 Away from home? 3-Phone Hotspot Mode" data-es="📱 ¿Fuera de casa? Modo 3 Móviles sin Ordenador">📱 Away from home? 3-Phone Hotspot Mode</h2>
-        <div class="steps-grid">
+        <div class="app-grid">
+          <div class="phone-mockup reveal">
+            <div class="phone-bezel">
+              <div class="phone-notch"></div>
+              <img src="media/demo_android_controller.gif" alt="Android Controller Demo" class="phone-screen" />
+            </div>
+          </div>
+          <div class="app-features reveal">
+            <div class="pill" data-en="📱 Designed for Ages 5–6+" data-es="📱 Diseñado para 5–6+ Años">📱 Designed for Ages 5–6+</div>
+            <h2 data-en="Zero-Reading Controller + Portable Arena Mode" data-es="Mando sin Lectura + Modo Arena Portátil">Zero-Reading Controller + Portable Arena Mode</h2>
+            <div class="feature-list">
+              <div class="feature-item">
+                <span class="f-icon">🎵</span>
+                <div>
+                  <h4 data-en="Animated Arcade Splash" data-es="Splash Arcade Animado">Animated Arcade Splash</h4>
+                  <p data-en="Hopping Pikachu & Charizard with energy rings and retro welcome chime." data-es="Pikachu y Charizard saltando con aros de energía y melodía arcade.">Hopping Pikachu & Charizard with energy rings and retro welcome chime.</p>
+                </div>
+              </div>
+              <div class="feature-item">
+                <span class="f-icon">🎲</span>
+                <div>
+                  <h4 data-en="Emoji Hero Cards & Random Name" data-es="Cartas con Emojis y Nombre Aleatorio">Emoji Hero Cards & Random Name</h4>
+                  <p data-en="All 6 starters (Pikachu, Charmander, Squirtle, Bulbasaur, Eevee, Riolu) can evolve in battle!" data-es="¡Los 6 iniciales (Pikachu, Charmander, Squirtle, Bulbasaur, Eevee, Riolu) pueden evolucionar en combate!">All 6 starters (Pikachu, Charmander, Squirtle, Bulbasaur, Eevee, Riolu) can evolve in battle!</p>
+                </div>
+              </div>
+              <div class="feature-item">
+                <span class="f-icon">⛏</span>
+                <div>
+                  <h4 data-en="Smart Morphing Action Button" data-es="Botón de Acción Inteligente">Smart Morphing Action Button</h4>
+                  <p data-en="Walk near a mound and ⚔ ATTACK automatically becomes ⛏ HEAL, ⛏ EVOLVE, or ⛏ RAGE." data-es="Acércate a un montículo y ⚔ ATACAR cambia solo a ⛏ CURAR, ⛏ EVOL. o ⛏ FURIA.">Walk near a mound and ⚔ ATTACK automatically becomes ⛏ HEAL, ⛏ EVOLVE, or ⛏ RAGE.</p>
+                </div>
+              </div>
+              <div class="feature-item">
+                <span class="f-icon">⚡</span>
+                <div>
+                  <h4 data-en="Pulsing Golden Super & 3-Star Celebration" data-es="Súper Dorado Pulsante y 3 Estrellas">Pulsing Golden Super & 3-Star Celebration</h4>
+                  <p data-en="When Fury hits 100%, ⚡ SUPER! pulses gold. Winners celebrate with ⭐⭐⭐ and unlock new Pokémon!" data-es="Al llenar la Furia al 100%, ⚡ ¡SÚPER! pulsa en dorado. ¡Los ganadores celebran con ⭐⭐⭐ y desbloquean nuevos Pokémon!">When Fury hits 100%, ⚡ SUPER! pulses gold. Winners celebrate with ⭐⭐⭐ and unlock new Pokémon!</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 MOUNDS & BOSS MECHANICS -->
+    <section id="mounds" class="section section-alt">
+      <div class="container">
+        <h2 class="section-title reveal" data-en="🏠 Minicasa, Random Boss & 4 Treasure Mounds" data-es="🏠 Minicasa, Boss Aleatorio y 4 Montículos">🏠 Minicasa, Random Boss & 4 Treasure Mounds</h2>
+        <p class="section-sub reveal" data-en="The Boss never duplicates a player's Pokémon, scales HP for 4+ kids, fights in-place without teleporting, and returns to sleep after every match." data-es="El Boss nunca repite el Pokémon de un jugador, escala su vida para 4+ niños, pelea en el sitio sin teletransportes y vuelve a dormir al acabar.">
+          The Boss never duplicates a player's Pokémon, scales HP for 4+ kids, fights in-place without teleporting, and returns to sleep after every match.
+        </p>
+
+        <div class="mounds-grid reveal">
+          <div class="mound-card mound-green">
+            <div class="mound-dot"></div>
+            <h4>🟢 <span data-en="Green Mound" data-es="Montículo Verde">Green Mound</span></h4>
+            <p data-en="+40 HP Instant Heal for kids low on health." data-es="Curación instantánea de +40 HP para los niños.">+40 HP Instant Heal for kids low on health.</p>
+          </div>
+          <div class="mound-card mound-brown">
+            <div class="mound-dot"></div>
+            <h4>🟤 <span data-en="Brown Mound" data-es="Montículo Marrón">Brown Mound</span></h4>
+            <p data-en="+55% Fury Charge to unleash ⚡ SUPER! faster." data-es="+55% de carga de Furia para lanzar ⚡ ¡SÚPER! antes.">+55% Fury Charge to unleash ⚡ SUPER! faster.</p>
+          </div>
+          <div class="mound-card mound-red">
+            <div class="mound-dot"></div>
+            <h4>🔴 <span data-en="Red Mound" data-es="Montículo Rojo">Red Mound</span></h4>
+            <p data-en="Evolves your Pokémon mid-battle + Shield!" data-es="¡Evoluciona tu Pokémon en plena batalla + Escudo!">Evolves your Pokémon mid-battle + Shield!</p>
+          </div>
+          <div class="mound-card mound-purple">
+            <div class="mound-dot"></div>
+            <h4>🟣 <span data-en="Boss-Only Mound" data-es="Exclusivo del Boss">Boss-Only Mound</span></h4>
+            <p data-en="Boss digs here to evolve & grow 4x Giant!" data-es="El Boss excava aquí para evolucionar y crecer 4x.">Boss digs here to evolve & grow 4x Giant!</p>
+          </div>
+        </div>
+
+        <div class="dual-gifs reveal">
+          <div class="gif-card">
+            <img src="media/hook_2_boss_evolution.gif" alt="Boss Evolution & 3 Stars" />
+            <div class="gif-cap" data-en="🧬 Boss Evolution + 4x Giant Mushroom" data-es="🧬 Evolución del Boss + Hongo Gigante 4x">🧬 Boss Evolution + 4x Giant Mushroom</div>
+          </div>
+          <div class="gif-card">
+            <img src="media/demo_minicasa_mounds.gif" alt="Minicasa Guardian" />
+            <div class="gif-cap" data-en="🏠 Wake the Minicasa Guardian in-place!" data-es="🏠 ¡Despierta al Guardián en el sitio!">🏠 Wake the Minicasa Guardian in-place!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-PHONE HOTSPOT MODE -->
+    <section id="hotspot" class="section">
+      <div class="container">
+        <h2 class="section-title reveal" data-en="📱 Away from Home? 3-Phone Hotspot Mode" data-es="📱 ¿Fuera de Casa? Modo 3 Móviles sin PC">📱 Away from Home? 3-Phone Hotspot Mode</h2>
+        <div class="steps-grid reveal">
           <div class="step-box">
             <span class="step-num">1</span>
             <h4 data-en="Turn on Wi-Fi Hotspot" data-es="Comparte Wi-Fi (Hotspot)">Turn on Wi-Fi Hotspot</h4>
@@ -89,23 +206,24 @@
           <div class="step-box">
             <span class="step-num">2</span>
             <h4 data-en="Tap 'Use this phone as Arena'" data-es="Activa 'Usar este móvil como Arena'">Tap 'Use this phone as Arena'</h4>
-            <p data-en="With no PC on the network, tap the purple button to turn that phone into the live Arena screen (with PvP/Boss toggle)." data-es="Al no detectar un PC, la app te muestra el botón morado para convertir ese móvil en la pantalla Arena (con toggle PvP/Boss).">With no PC on the network, tap the purple button to turn that phone into the live Arena screen (with PvP/Boss toggle).</p>
+            <p data-en="With no PC on the network, tap the purple button to host the live Arena (with PvP/Boss toggle & KeepScreenOn)." data-es="Al no detectar un PC, pulsa el botón morado para convertir ese móvil en la Arena (con toggle PvP/Boss y pantalla siempre encendida).">With no PC on the network, tap the purple button to host the live Arena (with PvP/Boss toggle & KeepScreenOn).</p>
           </div>
           <div class="step-box">
             <span class="step-num">3</span>
             <h4 data-en="Kids join in 1 tap" data-es="Los niños entran en 1 toque">Kids join in 1 tap</h4>
-            <p data-en="Their phones auto-discover yours and turn into game controllers immediately." data-es="Sus teléfonos detectan tu móvil automáticamente y se convierten en mandos para jugar al instante.">Their phones auto-discover yours and turn into game controllers immediately.</p>
+            <p data-en="Their phones auto-discover yours (even probing hotspot gateways) and become controllers immediately." data-es="Sus teléfonos detectan tu móvil automáticamente y se convierten en mandos al instante.">Their phones auto-discover yours (even probing hotspot gateways) and become controllers immediately.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="install" class="section">
+    <!-- INSTALL SECTION -->
+    <section id="install" class="section section-alt">
       <div class="container">
-        <h2 class="section-title" data-en="⬇️ Install wPokemon Kids Arena" data-es="⬇️ Instalar wPokemon Kids Arena">⬇️ Install wPokemon Kids Arena</h2>
-        <p class="section-sub" id="detectedBanner">Detecting your device...</p>
+        <h2 class="section-title reveal" data-en="⬇️ Install wPokemon Kids Arena" data-es="⬇️ Instalar wPokemon Kids Arena">⬇️ Install wPokemon Kids Arena</h2>
+        <p class="section-sub reveal" id="detectedBanner">Detecting your device...</p>
 
-        <div class="install-grid">
+        <div class="install-grid reveal">
           <div class="install-card" data-os="android">
             <div class="os-badge">ANDROID</div>
             <h3 data-en="📱 Controller + Mobile Arena App" data-es="📱 App Mando + Arena Móvil">📱 Controller + Mobile Arena App</h3>
@@ -145,6 +263,25 @@
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section">
+      <div class="container faq-wrap reveal">
+        <h2 class="section-title" data-en="❓ Quick Answers for Parents" data-es="❓ Preguntas Rápidas para Padres">❓ Quick Answers for Parents</h2>
+        <details class="faq-item" open>
+          <summary data-en="Does it need internet or accounts?" data-es="¿Necesita internet o crear cuentas?">Does it need internet or accounts?</summary>
+          <p data-en="No! Everything runs 100% over your local Wi-Fi or phone Hotspot. Zero accounts, zero ads, zero tracking." data-es="¡No! Todo funciona 100% en tu Wi-Fi local o Hotspot del móvil. Cero cuentas, cero anuncios y cero rastreo.">No! Everything runs 100% over your local Wi-Fi or phone Hotspot. Zero accounts, zero ads, zero tracking.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-en="How many kids can play at the same time?" data-es="¿Cuántos niños pueden jugar a la vez?">How many kids can play at the same time?</summary>
+          <p data-en="2, 3, 4, and up to 10+ Android phones connected simultaneously on the same network." data-es="2, 3, 4 y hasta 10+ teléfonos Android conectados a la vez en la misma red.">2, 3, 4, and up to 10+ Android phones connected simultaneously on the same network.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-en="Does it replace the productivity wPokemon extension?" data-es="¿Reemplaza la extensión wPokemon de productividad?">Does it replace the productivity wPokemon extension?</summary>
+          <p data-en="No, it is a completely separate game binary and Android app built exclusively for kids and family fun." data-es="No, es un binario de juego y app Android totalmente independiente pensado para niños y familia.">No, it is a completely separate game binary and Android app built exclusively for kids and family fun.</p>
+        </details>
       </div>
     </section>
   </main>
