@@ -1,5 +1,6 @@
 package com.wpipe.wpokemon.kids
 
+import com.wpipe.wpokemon.kids.data.MobileArenaHost
 import com.wpipe.wpokemon.kids.domain.HeroCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -48,5 +49,14 @@ class KidsModelsTest {
         assertEquals(72, parsed.timeLeftSec)
         assertEquals(1, parsed.players.size)
         assertTrue(parsed.players[0].ultReady)
+    }
+
+    @Test
+    fun mobileArenaHostSupportsBotBossWakeAndReset() {
+        val host = MobileArenaHost("QA-Mobile-Arena")
+        host.spawnBot()
+        host.wakeBoss()
+        host.resetRound()
+        assertTrue(host.localIpAddress().isNotBlank())
     }
 }
