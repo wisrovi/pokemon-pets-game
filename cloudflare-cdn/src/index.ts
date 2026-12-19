@@ -8,6 +8,7 @@ const MIME_TYPES: Record<string, string> = {
   sh: "text/x-shellscript; charset=utf-8",
   ps1: "text/plain; charset=utf-8",
   json: "application/json; charset=utf-8",
+  mp4: "video/mp4",
   png: "image/png",
   jpg: "image/jpeg",
 };
