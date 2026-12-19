@@ -109,7 +109,10 @@ data class MobileBoss(
     val enraged: Boolean = false,
     val flowerActive: Boolean = false,
     val hitFlash: Boolean = false,
-    val z: Double = 0.0
+    val z: Double = 0.0,
+    val petSpecie: String = "eevee",
+    val petX: Double = 640.0,
+    val petY: Double = 260.0
 )
 
 data class MobileSnapshot(
@@ -131,7 +134,9 @@ data class MobileSnapshot(
     val houseSleeping: Boolean = true,
     val houseShaking: Boolean = false,
     val magnetActive: Boolean = false,
-    val screenShake: Double = 0.0
+    val screenShake: Double = 0.0,
+    val winnerKills: Int = 0,
+    val winnerDmg: Int = 0
 )
 
 /**
@@ -158,6 +163,10 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     private var bossHitFlashTimer = 0.0
     private var bossZ = 0.0
     private var bossVz = 0.0
+    private var bossPetX = 600.0
+    private var bossPetY = 260.0
+    private var winnerKills = 0
+    private var winnerDmg = 0
     private val moundOffsets = listOf(
         Triple("m1", -225.0 to -34.0, "brown"),
         Triple("m2", -140.0 to -96.0, "green"),
@@ -710,8 +719,31 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                     }
                 }
             }
-            f.x = (f.x + f.inputX * 265.0 * dt).coerceIn(36.0, 1244.0)
-            f.y = (f.y + f.inputY * 265.0 * dt).coerceIn(36.0, 684.0)
+            val nextX = f.x + f.inputX * 265.0 * dt
+            val nextY = f.y + f.inputY * 265.0 * dt
+            if ((nextX <= 36.0 || nextX >= 1244.0 || nextY <= 36.0 || nextY >= 684.0) && f.hitFlashTimer <= 0) {
+                emitEvent("wall_hit", "", f.element, nextX.coerceIn(36.0, 1244.0), nextY.coerceIn(36.0, 684.0))
+            }
+            f.x = nextX.coerceIn(36.0, 1244.0)
+            f.y = nextY.coerceIn(36.0, 684.0)
+
+            // Center gravity magnet if idle > 4.5s
+            if (hypot(f.inputX, f.inputY) < 0.05) {
+                f.idleCombatSec += dt
+                if (f.idleCombatSec > 4.5 && phase == "fighting") {
+                    f.magnetPulled = true
+                    val mdx = 640.0 - f.x
+                    val mdy = 360.0 - f.y
+                    val md = hypot(mdx, mdy).coerceAtLeast(1.0)
+                    f.x += (mdx / md) * 140.0 * dt
+                    f.y += (mdy / md) * 140.0 * dt
+                } else {
+                    f.magnetPulled = false
+                }
+            } else {
+                f.idleCombatSec = 0.0
+                f.magnetPulled = false
+            }
 
             // Update nearMoundKind
             f.nearMoundKind = ""
@@ -817,6 +849,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                         winnerId = p.ownerId
                         winnerName = players[p.ownerId]?.name ?: "Héroe"
                         winnerSpecie = players[p.ownerId]?.specie ?: "pikachu"
+                        winnerKills = players[p.ownerId]?.kills ?: 1
+                        winnerDmg = players[p.ownerId]?.damageDealt ?: bossMaxHp
                         bossHp = bossMaxHp
                         emitEvent("match_end", "$winnerName WINS!", p.element, 640.0, 360.0)
                     }
@@ -878,6 +912,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                 winnerId = win?.id ?: ""
                 winnerName = win?.name ?: ""
                 winnerSpecie = win?.specie ?: ""
+                winnerKills = win?.kills ?: 0
+                winnerDmg = win?.damageDealt ?: 0
             }
         }
     }
@@ -906,7 +942,10 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             enraged = bossHp > 0 && bossHp * 100 <= bossMaxHp * 35,
             flowerActive = bossFlowerTimer > 0,
             hitFlash = bossHitFlashTimer > 0,
-            z = bossZ
+            z = bossZ,
+            petSpecie = "eevee",
+            petX = bossX - 64.0,
+            petY = bossY + 34.0
         ),
         mounds = moundOffsets.map { (mid, off, kind) ->
             MobileMound(
@@ -921,7 +960,10 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         events = events.toList(),
         houseSleeping = !bossAwake,
         houseShaking = houseShakeTimer > 0,
-        screenShake = screenShake
+        magnetActive = players.values.any { it.magnetPulled },
+        screenShake = screenShake,
+        winnerKills = winnerKills,
+        winnerDmg = winnerDmg
     )
 
     private fun snapshotToJson(s: MobileSnapshot): String {
