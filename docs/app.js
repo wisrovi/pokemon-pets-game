@@ -137,11 +137,22 @@ function renderTeamBuilder() {
     box.innerHTML = `<span>👨‍👩‍👧‍👦 ${currentLang === "en" ? "4P Family Team: Click any Pokémon to add up to 4!" : "Equipo Familiar 4P: ¡Pulsa cualquier Pokémon para añadir hasta 4!"}</span>`;
     return;
   }
+  const elems = new Set(familyTeam.map((sp) => (POKEDEX_24.find((x) => x.s === sp) || {}).e).filter(Boolean));
+  const synBadge = elems.size >= 3
+    ? `<span class="synergy-badge">✨ ${currentLang === "en" ? "Balanced Elements!" : "¡Equipo Equilibrado!"}</span>`
+    : "";
   const slots = familyTeam.map((sp) => {
     const p = POKEDEX_24.find((x) => x.s === sp);
     return `<span class="team-slot"><img src="assets/sprites/${sp}.png" alt="${sp}" />${p ? p.n : sp}</span>`;
   }).join("");
-  box.innerHTML = `<span>👨‍👩‍👧‍👦 ${currentLang === "en" ? "Team" : "Equipo"} (${familyTeam.length}/4):</span> ${slots} <button id="clearTeamBtn" class="mini-link-btn" type="button">✕</button>`;
+  box.innerHTML = `<span>👨‍👩‍👧‍👦 ${currentLang === "en" ? "Team" : "Equipo"} (${familyTeam.length}/4):</span> ${slots} ${synBadge} <button id="testTeamBtn" class="mini-link-btn" type="button">🖥️ Preview Team</button> <button id="clearTeamBtn" class="mini-link-btn" type="button">✕</button>`;
+  document.getElementById("testTeamBtn")?.addEventListener("click", () => {
+    const sel = document.getElementById("miniAllHeroSelect");
+    if (sel && familyTeam[0]) { sel.value = familyTeam[0]; sel.dispatchEvent(new Event("change")); }
+    const addBtn = document.getElementById("miniAddAllyBtn");
+    for (let i = 1; i < familyTeam.length; i++) addBtn?.click();
+    document.getElementById("playable-arena")?.scrollIntoView({ behavior: "smooth" });
+  });
   document.getElementById("clearTeamBtn")?.addEventListener("click", () => {
     familyTeam = [];
     localStorage.setItem("wpk_team4", "[]");
@@ -1691,6 +1702,10 @@ async function loadStatsAndVersion() {
       if (dlEl && typeof st.totalDownloads === "number") {
         dlEl.textContent = `${st.totalDownloads}+`;
       }
+      const osLine = document.getElementById("osStatsLine");
+      if (osLine && typeof st.totalDownloads === "number") {
+        osLine.textContent = `📊 Live Cloudflare D1 Counter: ${st.totalDownloads} total installs across Android APK, Linux & Windows`;
+      }
     }
   } catch {}
 }
@@ -2038,6 +2053,7 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
             const me = st.players.find((p) => p.id === pid);
             if (me) {
               setWcStatus(`HP ${me.hp}/${me.maxHp} • ${"♥".repeat(Math.max(0, me.hearts))} • Fury ${me.rage}%`);
+              padCard?.classList.toggle("super-ready", Boolean(me.ultReady));
               if (supBtn) supBtn.disabled = !me.ultReady;
               if (atkBtn) {
                 atkBtn.textContent = me.nearMoundKind === "green" ? "⛏ HEAL" : me.nearMoundKind === "red" ? "⛏ EVOLVE" : me.nearMoundKind === "brown" ? "⛏ FURY" : "⚔️ ATTACK";
@@ -2388,3 +2404,28 @@ function syncOnlineState() {
 window.addEventListener("online", syncOnlineState);
 window.addEventListener("offline", syncOnlineState);
 syncOnlineState();
+
+// Emoji Nicks in Web Controller & 15s Hero Trailer Modal
+document.querySelectorAll("#wcNicks [data-nick]").forEach((b) => {
+  b.addEventListener("click", () => {
+    const inp = document.getElementById("wcName");
+    if (inp) inp.value = b.getAttribute("data-nick") || "WebKid";
+  });
+});
+
+const trModal = document.getElementById("trailerModal");
+const trVid = document.getElementById("heroTrailerVideo");
+document.getElementById("heroTrailerBtn")?.addEventListener("click", () => {
+  if (!trModal || !trVid) return;
+  const lang = currentLang === "es" ? "es" : "en";
+  trVid.src = `${CDN_BASE}/download/promo_04_showcase_${lang}.mp4`;
+  trModal.hidden = false;
+  trVid.play?.().catch(() => {});
+});
+document.getElementById("trailerClose")?.addEventListener("click", () => {
+  if (trModal) trModal.hidden = true;
+  trVid?.pause?.();
+});
+trModal?.addEventListener("click", (e) => {
+  if (e.target.id === "trailerModal") { trModal.hidden = true; trVid?.pause?.(); }
+});
