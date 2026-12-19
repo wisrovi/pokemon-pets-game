@@ -1622,32 +1622,47 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		if f.magnetPulled {
 			magnetActive = true
 		}
+		nearKind := ""
+		if f.digCD <= 0 {
+			for _, m := range e.mounds {
+				if m.respawnTimer > 0 {
+					continue
+				}
+				mx := e.house.x + m.offsetX
+				my := e.house.y + m.offsetY
+				if math.Hypot(f.x-mx, f.y-my) <= 44 {
+					nearKind = m.kind
+					break
+				}
+			}
+		}
 		players = append(players, types.PlayerView{
-			ID:           f.id,
-			Name:         f.name,
-			Specie:       f.specie,
-			Element:      f.element,
-			X:            f.x,
-			Y:            f.y,
-			VX:           f.vx,
-			VY:           f.vy,
-			FacingX:      f.facingX,
-			FacingY:      f.facingY,
-			HP:           f.hp,
-			MaxHP:        f.maxHP,
-			Hearts:       f.hearts,
-			MaxHearts:    f.maxHearts,
-			Rage:         f.rage,
-			State:        f.state,
-			UltReady:     f.rage >= 100,
-			Shielded:     f.shieldTimer > 0,
-			Slowed:       f.slowTimer > 0,
-			Burned:       f.burnTimer > 0,
-			MagnetPulled: f.magnetPulled,
-			HitFlash:     f.hitFlashTimer > 0,
-			Kills:        f.kills,
-			DamageDealt:  f.damageDealt,
-			ColorIndex:   f.colorIndex,
+			ID:            f.id,
+			Name:          f.name,
+			Specie:        f.specie,
+			Element:       f.element,
+			X:             f.x,
+			Y:             f.y,
+			VX:            f.vx,
+			VY:            f.vy,
+			FacingX:       f.facingX,
+			FacingY:       f.facingY,
+			HP:            f.hp,
+			MaxHP:         f.maxHP,
+			Hearts:        f.hearts,
+			MaxHearts:     f.maxHearts,
+			Rage:          f.rage,
+			State:         f.state,
+			UltReady:      f.rage >= 100,
+			Shielded:      f.shieldTimer > 0,
+			Slowed:        f.slowTimer > 0,
+			Burned:        f.burnTimer > 0,
+			MagnetPulled:  f.magnetPulled,
+			HitFlash:      f.hitFlashTimer > 0,
+			Kills:         f.kills,
+			DamageDealt:   f.damageDealt,
+			ColorIndex:    f.colorIndex,
+			NearMoundKind: nearKind,
 		})
 	}
 
