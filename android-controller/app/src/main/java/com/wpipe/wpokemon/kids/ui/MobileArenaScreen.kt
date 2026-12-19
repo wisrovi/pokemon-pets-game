@@ -1,9 +1,12 @@
 package com.wpipe.wpokemon.kids.ui
 
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -23,9 +26,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +81,62 @@ private fun elemColor(elem: String): Color = when (elem.lowercase()) {
     "ice" -> Color(0xFF74B9FF)
     "dragon" -> Color(0xFFA855F7)
     else -> Color(0xFFE2E8F0)
+}
+
+@Composable
+private fun AnimatedArenaSprite(
+    specie: String,
+    facingX: Double,
+    facingY: Double,
+    isMoving: Boolean,
+    animTick: Int,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val framesByDir = remember(specie) {
+        try {
+            val clean = specie.lowercase().trim().replace(" ", "_")
+            context.assets.open("sprites/pokemons/$clean.png").use { stream ->
+                val sheet = BitmapFactory.decodeStream(stream) ?: return@remember null
+                val w = sheet.width
+                val h = sheet.height
+                var fw = (w / 4).coerceAtLeast(1)
+                var fh = fw
+                if (h % 8 == 0 && w * 12 != h * 4) {
+                    fh = (h / 8).coerceAtLeast(1)
+                    val cols = (w / fh).coerceAtLeast(1)
+                    fw = (w / cols).coerceAtLeast(1)
+                }
+                val cols = (w / fw).coerceAtLeast(1)
+                Array(4) { r ->
+                    val sy = (r * fh).coerceIn(0, (h - fh).coerceAtLeast(0))
+                    List(cols) { c ->
+                        val sx = (c * fw).coerceIn(0, (w - fw).coerceAtLeast(0))
+                        Bitmap.createBitmap(sheet, sx, sy, fw.coerceAtMost(w - sx), fh.coerceAtMost(h - sy)).asImageBitmap()
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+    if (framesByDir != null) {
+        val dir = if (kotlin.math.abs(facingX) >= kotlin.math.abs(facingY)) {
+            if (facingX < 0) 1 else 2
+        } else {
+            if (facingY < 0) 3 else 0
+        }
+        val row = framesByDir[dir]
+        val frameIdx = if (isMoving && row.isNotEmpty()) animTick % row.size else 0
+        Image(
+            bitmap = row[frameIdx],
+            contentDescription = specie,
+            filterQuality = FilterQuality.None,
+            modifier = modifier
+        )
+    } else {
+        SpriteAvatar(specie = specie, modifier = modifier)
+    }
 }
 
 @Composable
@@ -543,7 +605,14 @@ fun MobileArenaScreen(
                     modifier = Modifier.width(108.dp).height(7.dp).clip(RoundedCornerShape(4.dp))
                 )
                 Spacer(Modifier.height(3.dp))
-                SpriteAvatar(specie = snapshot.boss.specie, modifier = Modifier.size(bossDp))
+                AnimatedArenaSprite(
+                    specie = snapshot.boss.specie,
+                    facingX = 0.0,
+                    facingY = 1.0,
+                    isMoving = true,
+                    animTick = (elapsed * 8f).toInt(),
+                    modifier = Modifier.size(bossDp)
+                )
             }
         }
 
@@ -601,7 +670,14 @@ fun MobileArenaScreen(
                     modifier = Modifier.width(64.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
                 )
                 Spacer(Modifier.height(2.dp))
-                SpriteAvatar(specie = f.specie, modifier = Modifier.size(spriteDp))
+                AnimatedArenaSprite(
+                    specie = f.specie,
+                    facingX = f.facingX,
+                    facingY = f.facingY,
+                    isMoving = kotlin.math.abs(f.inputX) > 0.05 || kotlin.math.abs(f.inputY) > 0.05,
+                    animTick = (elapsed * 10f).toInt(),
+                    modifier = Modifier.size(spriteDp)
+                )
             }
         }
 
@@ -617,6 +693,14 @@ fun MobileArenaScreen(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.offset { IntOffset(pxClamped, pyClamped) }.width(popW)
             ) {
+                Text(
+                    text = p.text,
+                    color = Color.Black.copy(alpha = alpha * 0.85f),
+                    fontSize = (13f * fitScale.coerceIn(0.95f, 1.45f)).sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    modifier = Modifier.offset(1.5.dp, 1.5.dp)
+                )
                 Text(
                     text = p.text,
                     color = p.color.copy(alpha = alpha),
