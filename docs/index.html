@@ -22,6 +22,7 @@
         <a href="#android-app" data-en="Android App" data-es="App Android">Android App</a>
         <a href="#mounds" data-en="4 Mounds & Boss" data-es="4 Montículos y Boss">4 Mounds & Boss</a>
         <a href="#hotspot" data-en="3-Phone Hotspot" data-es="Hotspot 3 Móviles">3-Phone Hotspot</a>
+        <a href="#contact" data-en="Contact" data-es="Contacto">Contact</a>
         <a href="#install" class="btn btn-sm btn-gold" data-en="⬇️ Install" data-es="⬇️ Instalar">⬇️ Install</a>
         <button id="themeToggle" class="lang-btn" type="button" title="Toggle Light/Dark">☀️</button>
         <button id="langToggle" class="lang-btn" type="button">ES</button>
@@ -292,11 +293,34 @@
         </details>
       </div>
     </section>
+
+    <!-- CONTACT -->
+    <section id="contact" class="section section-alt">
+      <div class="container contact-wrap reveal">
+        <h2 class="section-title" data-en="📩 Contact Us" data-es="📩 Contáctame">📩 Contact Us</h2>
+        <p class="section-sub" data-en="Ideas, bug reports, or family feedback? Write directly to wpokemon-kids@wisrovi.dev" data-es="¿Ideas, sugerencias o comentarios en familia? Escribe directo a wpokemon-kids@wisrovi.dev">
+          Ideas, bug reports, or family feedback? Write directly to wpokemon-kids@wisrovi.dev
+        </p>
+        <div class="contact-card">
+          <form id="contactForm" class="contact-form">
+            <div class="contact-row">
+              <input id="cName" type="text" required placeholder="Your Name / Tu Nombre" />
+              <input id="cSubject" type="text" required placeholder="Subject / Asunto" />
+            </div>
+            <textarea id="cMessage" rows="4" required placeholder="Write your message here... / Escribe tu mensaje aquí..."></textarea>
+            <div class="contact-actions">
+              <button type="submit" class="btn btn-gold" data-en="✉️ Send Email to wpokemon-kids@wisrovi.dev" data-es="✉️ Enviar Correo a wpokemon-kids@wisrovi.dev">✉️ Send Email to wpokemon-kids@wisrovi.dev</button>
+              <button id="copyEmailBtn" type="button" class="btn btn-ghost" data-en="📋 Copy wpokemon-kids@wisrovi.dev" data-es="📋 Copiar wpokemon-kids@wisrovi.dev">📋 Copy wpokemon-kids@wisrovi.dev</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>wPokemon Kids Arena • <a href="https://github.com/wisrovi/pokemon-pets-game" target="_blank" rel="noopener">GitHub</a> • <a href="https://wisrovi.dev" target="_blank" rel="noopener">wisrovi.dev</a></span>
+      <span>wPokemon Kids Arena • <a href="mailto:wpokemon-kids@wisrovi.dev">wpokemon-kids@wisrovi.dev</a> • <a href="https://github.com/wisrovi/pokemon-pets-game" target="_blank" rel="noopener">GitHub</a> • <a href="https://wisrovi.dev" target="_blank" rel="noopener">wisrovi.dev</a></span>
       <span>GitHub Pages + Cloudflare R2 CDN</span>
     </div>
   </footer>
