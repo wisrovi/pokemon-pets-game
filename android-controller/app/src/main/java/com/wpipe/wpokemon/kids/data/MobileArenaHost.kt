@@ -47,7 +47,41 @@ data class MobileFighter(
     var attackCd: Double = 0.0,
     var shieldTimer: Double = 0.0,
     var respawnTimer: Double = 0.0,
-    var kills: Int = 0
+    var kills: Int = 0,
+    var damageDealt: Int = 0,
+    var hitFlashTimer: Double = 0.0,
+    var digCd: Double = 0.0,
+    var nearMoundKind: String = "",
+    var isBot: Boolean = false,
+    var idleCombatSec: Double = 0.0,
+    var magnetPulled: Boolean = false,
+    var combo: Int = 0,
+    var comboTimer: Double = 0.0
+)
+
+data class MobileMound(
+    val id: String,
+    val x: Double,
+    val y: Double,
+    val kind: String,
+    val empty: Boolean = false,
+    val digging: Boolean = false
+)
+
+data class MobilePickup(
+    val id: String,
+    val kind: String,
+    val x: Double,
+    val y: Double
+)
+
+data class MobileArenaEvent(
+    val id: Long,
+    val kind: String,
+    val text: String,
+    val element: String,
+    val x: Double,
+    val y: Double
 )
 
 data class MobileProjectile(
@@ -70,7 +104,12 @@ data class MobileBoss(
     val y: Double,
     val hp: Int,
     val maxHp: Int,
-    val awake: Boolean
+    val awake: Boolean,
+    val scale: Double = 1.0,
+    val enraged: Boolean = false,
+    val flowerActive: Boolean = false,
+    val hitFlash: Boolean = false,
+    val z: Double = 0.0
 )
 
 data class MobileSnapshot(
@@ -85,7 +124,14 @@ data class MobileSnapshot(
     val projectiles: List<MobileProjectile>,
     val houseX: Double,
     val houseY: Double,
-    val boss: MobileBoss
+    val boss: MobileBoss,
+    val mounds: List<MobileMound> = emptyList(),
+    val pickups: List<MobilePickup> = emptyList(),
+    val events: List<MobileArenaEvent> = emptyList(),
+    val houseSleeping: Boolean = true,
+    val houseShaking: Boolean = false,
+    val magnetActive: Boolean = false,
+    val screenShake: Double = 0.0
 )
 
 /**
@@ -99,6 +145,36 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
 
     private val players = ConcurrentHashMap<String, MobileFighter>()
     private val projectiles = CopyOnWriteArrayList<MobileProjectile>()
+    private val pickups = CopyOnWriteArrayList<MobilePickup>()
+    private val events = CopyOnWriteArrayList<MobileArenaEvent>()
+    private var nextEventId = 1L
+    private var nextPickupId = 1L
+    private var pickupTimer = 6.0
+    private var screenShake = 0.0
+    private var houseShakeTimer = 0.0
+    private var bossScale = 1.0
+    private var bossFlowerTimer = 0.0
+    private var bossMushroomTimer = 0.0
+    private var bossHitFlashTimer = 0.0
+    private var bossZ = 0.0
+    private var bossVz = 0.0
+    private val moundOffsets = listOf(
+        Triple("m1", -215.0 to -18.0, "brown"),
+        Triple("m2", -140.0 to -86.0, "green"),
+        Triple("m3", -175.0 to 46.0, "red"),
+        Triple("m4", -12.0 to -128.0, "boss_evo")
+    )
+    private val moundCooldowns = ConcurrentHashMap<String, Double>()
+    private val playerEvoMap = mapOf(
+        "pikachu" to "raichu",
+        "charmander" to "charizard",
+        "squirtle" to "blastoise",
+        "bulbasaur" to "venusaur",
+        "eevee" to "sylveon",
+        "riolu" to "lucario",
+        "chimchar" to "infernape",
+        "piplup" to "empoleon"
+    )
 
     @Volatile var running = false
         private set
@@ -130,19 +206,97 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         "riolu" to "lucario"
     )
 
+    private fun emitEvent(kind: String, text: String, element: String, x: Double, y: Double) {
+        events.add(MobileArenaEvent(nextEventId++, kind, text, element, x, y))
+        while (events.size > 16) events.removeAt(0)
+    }
+
+    private fun elemMult(atk: String, def: String): Double {
+        val a = atk.lowercase()
+        val d = def.lowercase()
+        return if ((a == "electric" && d == "water") ||
+            (a == "water" && d == "fire") ||
+            (a == "fire" && d == "grass") ||
+            (a == "grass" && d == "electric")
+        ) 1.25 else 1.0
+    }
+
+    fun wakeBoss() {
+        if (mode != "boss") {
+            mode = "boss"
+        }
+        val used = players.values.map { it.specie.lowercase() }.toSet()
+        val avail = bossChains.keys.filter { k -> k !in used && (bossChains[k] !in used) }
+        bossSpecie = (if (avail.isNotEmpty()) avail else bossChains.keys.toList()).random()
+        bossEvolved = false
+        bossX = houseX - 75.0
+        bossY = houseY - 45.0
+        bossVz = 280.0
+        bossMaxHp = 500 + players.size * 300
+        bossHp = bossMaxHp
+        bossAwake = true
+        bossScale = 1.0
+        bossMushroomTimer = 0.0
+        bossFlowerTimer = 0.0
+        bossAttackCd = 1.5
+        houseShakeTimer = 0.5
+        screenShake = 0.35
+        if (phase == "warm_up") {
+            phase = "fighting"
+            phaseTimer = 90.0
+            players.values.forEach { it.state = "active" }
+        }
+        emitEvent("ultimate", "WHO WOKE ME UP?!", "dragon", houseX, houseY - 40)
+    }
+
+    fun spawnBot() {
+        val starters = listOf("pikachu", "charmander", "squirtle", "bulbasaur", "eevee", "riolu")
+        val elems = mapOf(
+            "pikachu" to "electric", "charmander" to "fire", "squirtle" to "water",
+            "bulbasaur" to "grass", "eevee" to "normal", "riolu" to "fighting"
+        )
+        val idx = players.size
+        val sp = starters[idx % starters.size]
+        val id = "bot_${idx + 1}"
+        val ang = (2.0 * Math.PI * (idx % 6)) / 6.0
+        players[id] = MobileFighter(
+            id = id,
+            name = sp.replaceFirstChar { it.uppercase() } + "Bot",
+            specie = sp,
+            element = elems[sp] ?: "electric",
+            x = 640.0 + cos(ang) * 220.0,
+            y = 360.0 + sin(ang) * 140.0,
+            state = "active",
+            isBot = true
+        )
+        emitEvent("spawn", "BOT JOINED!", elems[sp] ?: "electric", 640.0, 360.0)
+    }
+
+    fun resetRound() {
+        phase = "warm_up"
+        phaseTimer = 0.0
+        winnerId = ""
+        winnerName = ""
+        winnerSpecie = ""
+        projectiles.clear()
+        pickups.clear()
+        mode = "pvp"
+        bossAwake = false
+        bossScale = 1.0
+        players.entries.removeIf { it.value.isBot }
+        players.values.forEach {
+            it.hp = it.maxHp
+            it.hearts = it.maxHearts
+            it.rage = 0
+            it.combo = 0
+            it.state = "active"
+        }
+    }
+
     fun toggleMode() {
-        mode = if (mode == "pvp") "boss" else "pvp"
-        if (mode == "boss") {
-            val used = players.values.map { it.specie.lowercase() }.toSet()
-            val avail = bossChains.keys.filter { k -> k !in used && (bossChains[k] !in used) }
-            bossSpecie = (if (avail.isNotEmpty()) avail else bossChains.keys.toList()).random()
-            bossEvolved = false
-            bossX = 640.0
-            bossY = 260.0
-            bossMaxHp = 500 + players.size * 300
-            bossHp = bossMaxHp
-            bossAwake = true
-            bossAttackCd = 1.5
+        if (mode == "pvp") wakeBoss() else {
+            mode = "pvp"
+            bossAwake = false
         }
     }
 
@@ -348,6 +502,42 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     private fun triggerAttack(id: String) {
         val f = players[id] ?: return
         if (f.state == "ko" || f.state == "respawning" || f.attackCd > 0) return
+
+        // Check nearby player mound for digging!
+        if (f.digCd <= 0) {
+            for ((mid, off, kind) in moundOffsets) {
+                if (kind == "boss_evo" || (moundCooldowns[mid] ?: 0.0) > 0.0) continue
+                val mx = houseX + off.first
+                val my = houseY + off.second
+                if (hypot(f.x - mx, f.y - my) <= 46.0) {
+                    f.digCd = 0.8
+                    moundCooldowns[mid] = 8.0
+                    when (kind) {
+                        "green" -> {
+                            f.hp = min(f.maxHp, f.hp + 35)
+                            emitEvent("pickup", "+35 HP!", "grass", f.x, f.y - 30)
+                        }
+                        "brown" -> {
+                            f.rage = min(100, f.rage + 45)
+                            emitEvent("pickup", "+45 FURY!", "electric", f.x, f.y - 30)
+                        }
+                        "red" -> {
+                            val nextSp = playerEvoMap[f.specie.lowercase()]
+                            if (nextSp != null) {
+                                f.specie = nextSp
+                                f.hp = f.maxHp
+                                emitEvent("ultimate", "EVOLVED ${nextSp.uppercase()}!", f.element, f.x, f.y - 36)
+                            } else {
+                                f.shieldTimer = 4.0
+                                emitEvent("pickup", "SHIELD!", "ice", f.x, f.y - 30)
+                            }
+                        }
+                    }
+                    return
+                }
+            }
+        }
+
         f.attackCd = 0.35
         projectiles.add(
             MobileProjectile(
@@ -404,6 +594,42 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     }
 
     private fun step(dt: Double) {
+        if (screenShake > 0) screenShake = (screenShake - dt).coerceAtLeast(0.0)
+        if (houseShakeTimer > 0) houseShakeTimer = (houseShakeTimer - dt).coerceAtLeast(0.0)
+        if (bossHitFlashTimer > 0) bossHitFlashTimer = (bossHitFlashTimer - dt).coerceAtLeast(0.0)
+        if (bossMushroomTimer > 0) {
+            bossMushroomTimer -= dt
+            if (bossMushroomTimer <= 0) bossScale = 1.0
+        }
+        if (bossFlowerTimer > 0) bossFlowerTimer -= dt
+        if (bossZ > 0 || bossVz != 0.0) {
+            bossZ += bossVz * dt
+            bossVz -= 980.0 * dt
+            if (bossZ <= 0) {
+                bossZ = 0.0
+                bossVz = 0.0
+                screenShake = 0.25
+                emitEvent("ultimate", "STOMP!", "dragon", bossX, bossY)
+            }
+        }
+        for ((k, v) in moundCooldowns) {
+            if (v > 0) moundCooldowns[k] = (v - dt).coerceAtLeast(0.0)
+        }
+
+        pickupTimer -= dt
+        if (pickupTimer <= 0 && pickups.size < 3 && phase == "fighting") {
+            pickupTimer = 10.0
+            val kinds = listOf("berry", "rage_orb", "shield_star")
+            pickups.add(
+                MobilePickup(
+                    id = "pk_${nextPickupId++}",
+                    kind = kinds.random(),
+                    x = 180.0 + Random.nextDouble() * 920.0,
+                    y = 120.0 + Random.nextDouble() * 480.0
+                )
+            )
+        }
+
         when (phase) {
             "warm_up" -> if (players.size >= 2) startCountdown()
             "countdown" -> {
@@ -434,6 +660,12 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         for (f in players.values) {
             if (f.attackCd > 0) f.attackCd -= dt
             if (f.shieldTimer > 0) f.shieldTimer -= dt
+            if (f.hitFlashTimer > 0) f.hitFlashTimer -= dt
+            if (f.digCd > 0) f.digCd -= dt
+            if (f.comboTimer > 0) {
+                f.comboTimer -= dt
+                if (f.comboTimer <= 0) f.combo = 0
+            }
             if (f.state == "ko") continue
             if (f.state == "respawning") {
                 f.respawnTimer -= dt
@@ -441,11 +673,62 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                     f.state = "active"
                     f.hp = f.maxHp
                     f.shieldTimer = 2.0
+                    emitEvent("spawn", "${f.name} BACK!", f.element, f.x, f.y - 24)
                 }
                 continue
             }
+            if (f.isBot && f.state == "active") {
+                val tx: Double
+                val ty: Double
+                var hasTarget = false
+                if (mode == "boss" && bossAwake) {
+                    tx = bossX; ty = bossY; hasTarget = true
+                } else {
+                    val other = players.values.filter { it.id != f.id && it.state == "active" }
+                        .minByOrNull { hypot(it.x - f.x, it.y - f.y) }
+                    tx = other?.x ?: 640.0; ty = other?.y ?: 360.0
+                    hasTarget = other != null
+                }
+                if (hasTarget) {
+                    val dx = tx - f.x; val dy = ty - f.y
+                    val d = hypot(dx, dy).coerceAtLeast(1.0)
+                    f.facingX = dx / d; f.facingY = dy / d
+                    if (d > 190.0) { f.inputX = dx / d; f.inputY = dy / d }
+                    else if (d < 110.0) { f.inputX = -dx / d; f.inputY = -dy / d }
+                    else { f.inputX = -dy / d * 0.5; f.inputY = dx / d * 0.5 }
+                    if (f.attackCd <= 0 && (phase == "fighting" || mode == "boss")) {
+                        if (f.rage >= 100) triggerUltimate(f.id) else triggerAttack(f.id)
+                    }
+                }
+            }
             f.x = (f.x + f.inputX * 265.0 * dt).coerceIn(36.0, 1244.0)
             f.y = (f.y + f.inputY * 265.0 * dt).coerceIn(36.0, 684.0)
+
+            // Update nearMoundKind
+            f.nearMoundKind = ""
+            if (f.digCd <= 0) {
+                for ((mid, off, kind) in moundOffsets) {
+                    if (kind == "boss_evo" || (moundCooldowns[mid] ?: 0.0) > 0.0) continue
+                    if (hypot(f.x - (houseX + off.first), f.y - (houseY + off.second)) <= 46.0) {
+                        f.nearMoundKind = kind
+                        break
+                    }
+                }
+            }
+
+            // Pickups check
+            val pkRem = mutableListOf<MobilePickup>()
+            for (pk in pickups) {
+                if (hypot(f.x - pk.x, f.y - pk.y) <= 42.0) {
+                    when (pk.kind) {
+                        "berry" -> { f.hp = min(f.maxHp, f.hp + 30); emitEvent("pickup", "+30 HP", "grass", f.x, f.y - 24) }
+                        "rage_orb" -> { f.rage = min(100, f.rage + 50); emitEvent("pickup", "+50 FURY", "electric", f.x, f.y - 24) }
+                        "shield_star" -> { f.shieldTimer = 4.0; emitEvent("pickup", "SHIELD!", "ice", f.x, f.y - 24) }
+                    }
+                    pkRem.add(pk)
+                }
+            }
+            if (pkRem.isNotEmpty()) pickups.removeAll(pkRem.toSet())
         }
 
         if (mode == "boss" && bossAwake && players.isNotEmpty()) {
@@ -490,14 +773,34 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                 toRemove.add(p)
                 continue
             }
-            if (mode == "boss" && bossAwake && p.ownerId != "boss" && hypot(bossX - p.x, bossY - p.y) <= 56.0) {
-                if (phase == "fighting") {
-                    bossHp = (bossHp - p.damage).coerceAtLeast(0)
-                    players[p.ownerId]?.let { o -> o.rage = min(100, o.rage + 24) }
+            if (mode == "pvp" && !bossAwake && p.ownerId != "boss" && hypot(houseX - p.x, houseY - p.y) <= 58.0) {
+                wakeBoss()
+                toRemove.add(p)
+                continue
+            }
+            if (mode == "boss" && bossAwake && p.ownerId != "boss" && hypot(bossX - p.x, bossY - p.y) <= (46.0 * bossScale).coerceAtLeast(52.0)) {
+                if (phase == "fighting" || phase == "warm_up") {
+                    var dmg = p.damage
+                    if (Random.nextDouble() < 0.15) {
+                        dmg = (dmg * 1.5).toInt()
+                        emitEvent("damage", "CRIT -$dmg!", p.element, bossX, bossY - 48)
+                    } else {
+                        emitEvent("damage", "-$dmg", p.element, bossX, bossY - 42)
+                    }
+                    bossHp = (bossHp - dmg).coerceAtLeast(0)
+                    bossHitFlashTimer = 0.16
+                    players[p.ownerId]?.let { o ->
+                        o.rage = min(100, o.rage + 24)
+                        o.damageDealt += dmg
+                    }
                     if (!bossEvolved && bossHp in 1..(bossMaxHp / 2)) {
                         bossEvolved = true
                         bossSpecie = bossChains[bossSpecie] ?: bossSpecie
-                        bossHp = min(bossMaxHp, bossHp + 60)
+                        bossHp = min(bossMaxHp, bossHp + 80)
+                        bossScale = 4.0
+                        bossMushroomTimer = 12.0
+                        bossFlowerTimer = 10.0
+                        emitEvent("ultimate", "GIANT 4x ${bossSpecie.uppercase()}!", "dragon", bossX, bossY - 60)
                     }
                     if (bossHp <= 0) {
                         phase = "ended"
@@ -506,6 +809,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                         winnerName = players[p.ownerId]?.name ?: "Héroe"
                         winnerSpecie = players[p.ownerId]?.specie ?: "pikachu"
                         bossHp = bossMaxHp
+                        emitEvent("match_end", "$winnerName WINS!", p.element, 640.0, 360.0)
                     }
                 }
                 if (!p.isUlt) toRemove.add(p)
@@ -515,15 +819,37 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                 if (t.id == p.ownerId || t.state == "ko" || t.state == "respawning") continue
                 if (hypot(t.x - p.x, t.y - p.y) <= 44.0) {
                     if (phase == "fighting" && t.shieldTimer <= 0) {
-                        t.hp -= p.damage
+                        var dmg = p.damage
+                        val mult = elemMult(p.element, t.element)
+                        if (mult > 1.0) {
+                            dmg = (dmg * mult).toInt()
+                            emitEvent("damage", "SUPER -$dmg!", p.element, t.x - 12, t.y - 38)
+                        } else if (Random.nextDouble() < 0.15) {
+                            dmg = (dmg * 1.5).toInt()
+                            emitEvent("damage", "CRIT -$dmg!", p.element, t.x + 12, t.y - 38)
+                        } else {
+                            emitEvent("damage", "-$dmg", p.element, t.x, t.y - 28)
+                        }
+                        t.hp -= dmg
+                        t.hitFlashTimer = 0.18
                         t.rage = min(100, t.rage + 8)
-                        players[p.ownerId]?.let { o -> if (!p.isUlt) o.rage = min(100, o.rage + 24) }
+                        players[p.ownerId]?.let { o ->
+                            if (!p.isUlt) o.rage = min(100, o.rage + 24)
+                            o.damageDealt += dmg
+                            o.combo++
+                            o.comboTimer = 3.0
+                        }
                         if (t.hp <= 0) {
                             t.hp = 0
                             t.hearts--
-                            if (t.hearts <= 0) t.state = "ko" else {
+                            players[p.ownerId]?.let { o -> o.kills++ }
+                            if (t.hearts <= 0) {
+                                t.state = "ko"
+                                emitEvent("ko", "${t.name} KO!", p.element, t.x, t.y)
+                            } else {
                                 t.state = "respawning"
                                 t.respawnTimer = 2.5
+                                emitEvent("ko", "${t.name} ♥${t.hearts}", p.element, t.x, t.y)
                             }
                         }
                     }
@@ -566,8 +892,27 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             y = bossY,
             hp = bossHp,
             maxHp = bossMaxHp,
-            awake = bossAwake
-        )
+            awake = bossAwake,
+            scale = bossScale,
+            enraged = bossHp > 0 && bossHp * 100 <= bossMaxHp * 35,
+            flowerActive = bossFlowerTimer > 0,
+            hitFlash = bossHitFlashTimer > 0,
+            z = bossZ
+        ),
+        mounds = moundOffsets.map { (mid, off, kind) ->
+            MobileMound(
+                id = mid,
+                x = houseX + off.first,
+                y = houseY + off.second,
+                kind = kind,
+                empty = (moundCooldowns[mid] ?: 0.0) > 0.0
+            )
+        },
+        pickups = pickups.toList(),
+        events = events.toList(),
+        houseSleeping = !bossAwake,
+        houseShaking = houseShakeTimer > 0,
+        screenShake = screenShake
     )
 
     private fun snapshotToJson(s: MobileSnapshot): String {
@@ -586,6 +931,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                     .put("rage", p.rage)
                     .put("state", p.state)
                     .put("ultReady", p.rage >= 100)
+                    .put("nearMoundKind", p.nearMoundKind)
                     .put("kills", p.kills)
             )
         }
