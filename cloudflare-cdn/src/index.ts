@@ -26,6 +26,19 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
+const RATE_MAP = new Map<string, { n: number; ts: number }>();
+function checkRate(ip: string): boolean {
+  const now = Date.now();
+  const cur = RATE_MAP.get(ip);
+  if (!cur || now - cur.ts > 60_000) {
+    RATE_MAP.set(ip, { n: 1, ts: now });
+    return true;
+  }
+  if (cur.n >= 15) return false;
+  cur.n++;
+  return true;
+}
+
 function jsonResp(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -41,11 +54,11 @@ export default {
 
     const url = new URL(request.url);
     if (url.pathname === "/health") {
-      return jsonResp({ ok: true, service: "wpokemon-kids-cdn" });
+      return jsonResp({ ok: true, service: "wpokemon-kids-cdn", db: Boolean(env.DB), r2: Boolean(env.RELEASES) });
     }
 
     if (url.pathname === "/stats" && request.method === "GET") {
-      if (!env.DB) return jsonResp({ ok: true, totalDownloads: 0, byFile: {} });
+      if (!env.DB) return jsonResp({ ok: true, totalDownloads: 0, byFile: {}, byPlatform: { android: 0, linux: 0, windows: 0 } });
       try {
         const res = await env.DB.prepare("SELECT file_key, count FROM downloads").all<{ file_key: string; count: number }>();
         let total = 0;
@@ -54,13 +67,20 @@ export default {
           byFile[row.file_key] = row.count;
           total += row.count;
         }
-        return jsonResp({ ok: true, totalDownloads: total, byFile });
+        const byPlatform = {
+          android: byFile["wpokemon-kids-controller.apk"] || 0,
+          linux: byFile["wpokemon-kids-arena-linux-x64"] || 0,
+          windows: byFile["wpokemon-kids-arena-win-x64.exe"] || 0,
+        };
+        return jsonResp({ ok: true, totalDownloads: total, byFile, byPlatform });
       } catch {
-        return jsonResp({ ok: true, totalDownloads: 0, byFile: {} });
+        return jsonResp({ ok: true, totalDownloads: 0, byFile: {}, byPlatform: { android: 0, linux: 0, windows: 0 } });
       }
     }
 
     if (url.pathname === "/contact" && request.method === "POST") {
+      const ip = request.headers.get("cf-connecting-ip") || "anon";
+      if (!checkRate(ip)) return jsonResp({ ok: false, error: "Too many requests" }, 429);
       if (!env.DB) return jsonResp({ ok: false, error: "DB unavailable" }, 503);
       try {
         const body = (await request.json()) as { name?: string; subject?: string; message?: string };
@@ -82,9 +102,10 @@ export default {
     if (url.pathname === "/leaderboard" && request.method === "GET") {
       if (!env.DB) return jsonResp({ ok: true, entries: [] });
       try {
+        const lim = Math.max(1, Math.min(20, Number(url.searchParams.get("limit")) || 10));
         const res = await env.DB.prepare(
-          "SELECT player_name, specie, boss_specie, time_sec, created_at FROM leaderboard ORDER BY time_sec ASC LIMIT 5"
-        ).all();
+          "SELECT player_name, specie, boss_specie, time_sec, created_at FROM leaderboard ORDER BY time_sec ASC LIMIT ?"
+        ).bind(lim).all();
         return jsonResp({ ok: true, entries: res.results || [] });
       } catch {
         return jsonResp({ ok: true, entries: [] });
@@ -92,6 +113,8 @@ export default {
     }
 
     if (url.pathname === "/score" && request.method === "POST") {
+      const ip = request.headers.get("cf-connecting-ip") || "anon";
+      if (!checkRate(ip)) return jsonResp({ ok: false, error: "Too many requests" }, 429);
       if (!env.DB) return jsonResp({ ok: false, error: "DB unavailable" }, 503);
       try {
         const body = (await request.json()) as {
