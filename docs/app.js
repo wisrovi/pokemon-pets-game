@@ -237,6 +237,8 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
   let arenaActive = false;
   let draggingHouse = false;
   let dragMoved = false;
+  let bossStartMs = 0;
+  let tourStep = 1; // 1: Dig Red Mound, 2: Wake Minicasa, 3: Defeat Boss, 0: Done
 
   function setStatus(en, es) {
     if (statusEl) statusEl.textContent = currentLang === "en" ? en : es;
@@ -245,6 +247,8 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
   function wakeBossNow() {
     if (boss.active) return;
     house.sleeping = false;
+    bossStartMs = Date.now();
+    if (tourStep < 3 && tourStep !== 0) tourStep = 3;
     const used = new Set([player.specie, ...(twoPlayer ? [player2.specie] : []), ...allies.map((a) => a.specie)]);
     const pool = [
       { base: "charmander", mid: "charmeleon", evo: "charizard" },
@@ -328,6 +332,7 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
           if (m.kind === "red") {
             const chain = STARTER_CHAINS[actor.specie] || STARTER_CHAINS[selectedStarterHero] || ["pikachu", "raichu"];
             actor.specie = chain[chain.length - 1];
+            if (tourStep === 1) tourStep = 2;
             playSfx("evolve");
             setStatus(`💎 EVOLVED into ${actor.specie.toUpperCase()}!`, `💎 ¡EVOLUCIONÓ a ${actor.specie.toUpperCase()}!`);
           } else if (m.kind === "green") {
@@ -563,8 +568,11 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
         if (boss.hp <= 0) {
           boss.active = false;
           house.sleeping = true;
+          tourStep = 0;
           playSfx("evolve");
-          setStatus("⭐⭐⭐ YOU WIN! Boss returned to Minicasa to sleep!", "⭐⭐⭐ ¡GANASTE! ¡El Boss volvió a dormir a su Minicasa!");
+          const elapsedSec = Math.max(1, Math.round((Date.now() - (bossStartMs || Date.now())) / 1000));
+          setStatus(`⭐⭐⭐ YOU WIN in ${elapsedSec}s! Boss returned to Minicasa!`, `⭐⭐⭐ ¡GANASTE en ${elapsedSec}s! ¡El Boss volvió a dormir!`);
+          submitBossScore(player.specie, boss.specie, elapsedSec);
         }
         return false;
       }
@@ -607,6 +615,21 @@ document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
     };
     drawP(player, "#22c55e");
     if (twoPlayer) drawP(player2, "#38bdf8");
+
+    // 3-Step Kid-Friendly Guided Tour Arrow
+    if (tourStep > 0) {
+      const mList = getMounds();
+      const target = tourStep === 1 ? mList[2] : tourStep === 2 ? house : boss.active ? boss : house;
+      const bounce = Math.sin(Date.now() / 220) * 6;
+      const txt = tourStep === 1
+        ? (currentLang === "en" ? "1. Dig Red Mound!" : "1. ¡Excava Rojo!")
+        : tourStep === 2
+          ? (currentLang === "en" ? "2. Shoot Minicasa!" : "2. ¡Toca la Casa!")
+          : (currentLang === "en" ? "3. Beat the Boss!" : "3. ¡Vence al Boss!");
+      ctx.fillStyle = "#facc15";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText(`⬇ ${txt}`, target.x - 52, target.y - 52 + bounce);
+    }
 
     requestAnimationFrame(loop);
   }
@@ -790,3 +813,125 @@ renderEvolutionExplorer();
 renderPokedex();
 renderSetupDiagram();
 updateVideoPlayer();
+
+async function loadLeaderboard() {
+  const box = document.getElementById("leaderboardList");
+  if (!box) return;
+  try {
+    const res = await fetch(`${CDN_BASE}/leaderboard`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const rows = data.entries || [];
+    if (!rows.length) {
+      box.innerHTML = `<div class="hof-row"><span>${currentLang === "en" ? "Be the first to defeat the Boss in the Mini-Arena above!" : "¡Sé el primero en vencer al Boss arriba!"}</span><span>🏆</span></div>`;
+      return;
+    }
+    box.innerHTML = rows
+      .map(
+        (r, i) =>
+          `<div class="hof-row"><span>#${i + 1} ${r.player_name} (${r.specie.toUpperCase()} vs ${r.boss_specie.toUpperCase()})</span><span>⏱ ${r.time_sec}s</span></div>`
+      )
+      .join("");
+  } catch {}
+}
+
+async function submitBossScore(specie, bossSpecie, timeSec) {
+  try {
+    await fetch(`${CDN_BASE}/score`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerName: "Hero", specie, bossSpecie, timeSec })
+    });
+    loadLeaderboard();
+  } catch {}
+}
+
+(function initWebController() {
+  const connBtn = document.getElementById("wcConnectBtn");
+  const fsBtn = document.getElementById("wcFullscreenBtn");
+  const atkBtn = document.getElementById("wcAttackBtn");
+  const supBtn = document.getElementById("wcSuperBtn");
+  const statusEl = document.getElementById("wcStatus");
+  const padCard = document.querySelector(".wc-card");
+  if (!connBtn) return;
+
+  let ws = null;
+  const pid = "web_" + Math.random().toString(36).slice(2, 8);
+
+  function setWcStatus(txt) {
+    if (statusEl) statusEl.textContent = txt;
+  }
+
+  function sendJson(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(obj));
+    }
+  }
+
+  connBtn.addEventListener("click", () => {
+    if (ws) {
+      ws.close();
+      ws = null;
+      return;
+    }
+    const ip = (document.getElementById("wcIp")?.value || "127.0.0.1").trim();
+    const name = (document.getElementById("wcName")?.value || "WebKid").trim();
+    const specie = document.getElementById("wcSpecie")?.value || "pikachu";
+    const elemMap = { pikachu: "electric", charmander: "fire", squirtle: "water", bulbasaur: "grass", eevee: "normal", riolu: "fighting" };
+    try {
+      setWcStatus(`Connecting to ws://${ip}:47851/ws ...`);
+      ws = new WebSocket(`ws://${ip}:47851/ws`);
+      ws.onopen = () => {
+        connBtn.textContent = currentLang === "en" ? "🔌 Disconnect" : "🔌 Desconectar";
+        setWcStatus(`✅ Connected to ${ip}!`);
+        sendJson({ type: "JOIN_ARENA", playerId: pid, playerName: name, specie, element: elemMap[specie] || "electric" });
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const st = JSON.parse(ev.data);
+          if (st.type === "ARENA_STATE" && Array.isArray(st.players)) {
+            const me = st.players.find((p) => p.id === pid);
+            if (me) {
+              setWcStatus(`HP ${me.hp}/${me.maxHp} • ${"♥".repeat(Math.max(0, me.hearts))} • Fury ${me.rage}%`);
+              if (supBtn) supBtn.disabled = !me.ultReady;
+              if (atkBtn) {
+                atkBtn.textContent = me.nearMoundKind === "green" ? "⛏ HEAL" : me.nearMoundKind === "red" ? "⛏ EVOLVE" : me.nearMoundKind === "brown" ? "⛏ FURY" : "⚔️ ATTACK";
+              }
+            }
+          }
+        } catch {}
+      };
+      ws.onclose = () => {
+        ws = null;
+        connBtn.textContent = currentLang === "en" ? "🔌 Connect to Arena" : "🔌 Conectar a la Arena";
+        setWcStatus(currentLang === "en" ? "Disconnected." : "Desconectado.");
+      };
+      ws.onerror = () => {
+        setWcStatus(currentLang === "en" ? "⚠️ Could not reach ws://" + ip + ":47851 (use same Wi-Fi)." : "⚠️ No se pudo conectar a ws://" + ip + ":47851 (usa la misma Wi-Fi).");
+      };
+    } catch (err) {
+      setWcStatus("⚠️ " + String(err));
+    }
+  });
+
+  fsBtn?.addEventListener("click", () => {
+    if (padCard?.requestFullscreen) padCard.requestFullscreen().catch(() => {});
+  });
+
+  document.querySelectorAll(".wc-dir").forEach((b) => {
+    const dx = Number(b.getAttribute("data-dx") || 0);
+    const dy = Number(b.getAttribute("data-dy") || 0);
+    const go = () => sendJson({ type: "INPUT_MOVE", playerId: pid, dx, dy });
+    const stop = () => sendJson({ type: "INPUT_MOVE", playerId: pid, dx: 0, dy: 0 });
+    b.addEventListener("mousedown", go);
+    b.addEventListener("mouseup", stop);
+    b.addEventListener("mouseleave", stop);
+    b.addEventListener("touchstart", (e) => { e.preventDefault(); go(); });
+    b.addEventListener("touchend", stop);
+  });
+
+  atkBtn?.addEventListener("click", () => sendJson({ type: "INPUT_ATTACK", playerId: pid }));
+  supBtn?.addEventListener("click", () => sendJson({ type: "INPUT_ULTIMATE", playerId: pid }));
+})();
+
+loadLeaderboard();
