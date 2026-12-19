@@ -9,3 +9,10 @@ android-controller/app/build/
 android-controller/local.properties
 android-controller/*.apk
 *.log
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
