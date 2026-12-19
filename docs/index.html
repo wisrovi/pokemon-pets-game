@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>wPokemon Kids Arena — Batallas en tu pantalla con el móvil como mando</title>
-  <meta name="description" content="Convierte tu ordenador o un tercer móvil en una arena Pokémon interactiva. Los niños usan sus móviles como mandos por Wi-Fi o Hotspot. ¡Sin cuentas ni cables!" />
+  <title>wPokemon Kids Arena — Your phone is the controller, your screen is the arena</title>
+  <meta name="description" content="Turn your computer or a third phone into an interactive Pokémon battle arena. Kids use their Android phones as controllers over Wi-Fi or Hotspot. No accounts, no cables!" />
   <link rel="icon" type="image/jpeg" href="assets/icon.jpg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -16,10 +16,11 @@
         <span>wPokemon Kids Arena</span>
       </a>
       <nav class="nav">
-        <a href="#modos" data-es="Modos de Juego" data-en="Game Modes">Modos de Juego</a>
-        <a href="#hotspot" data-es="Sin PC (Hotspot)" data-en="No PC (Hotspot)">Sin PC (Hotspot)</a>
-        <a href="#install" class="btn btn-sm btn-gold" data-es="⬇️ Instalar" data-en="⬇️ Install">⬇️ Instalar</a>
-        <button id="langToggle" class="lang-btn" type="button">EN</button>
+        <a href="#modos" data-en="Game Modes" data-es="Modos de Juego">Game Modes</a>
+        <a href="#hotspot" data-en="No PC (Hotspot)" data-es="Sin PC (Hotspot)">No PC (Hotspot)</a>
+        <a href="#install" class="btn btn-sm btn-gold" data-en="⬇️ Install" data-es="⬇️ Instalar">⬇️ Install</a>
+        <button id="themeToggle" class="lang-btn" type="button" title="Toggle Light/Dark">☀️</button>
+        <button id="langToggle" class="lang-btn" type="button">ES</button>
       </nav>
     </div>
   </header>
@@ -28,18 +29,18 @@
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <div class="pill" data-es="🎮 Para niños de 5+ años • 100% Wi-Fi Local" data-en="🎮 Ages 5+ • 100% Local Wi-Fi">🎮 Para niños de 5+ años • 100% Wi-Fi Local</div>
-          <h1 data-es="Tu pantalla es la Arena.<br/>Sus móviles son los Mandos." data-en="Your screen is the Arena.<br/>Their phones are the Controllers.">
-            Tu pantalla es la Arena.<br/>Sus móviles son los Mandos.
+          <div class="pill" data-en="🎮 Ages 5+ • 100% Local Wi-Fi" data-es="🎮 Para niños de 5+ años • 100% Wi-Fi Local">🎮 Ages 5+ • 100% Local Wi-Fi</div>
+          <h1 data-en="Your screen is the Arena.<br/>Their phones are the Controllers." data-es="Tu pantalla es la Arena.<br/>Sus móviles son los Mandos.">
+            Your screen is the Arena.<br/>Their phones are the Controllers.
           </h1>
-          <p class="lead" data-es="Hasta 10 niños jugando a la vez en el mismo salón, o fuera de casa usando un tercer móvil con Hotspot. Sin registros, sin anuncios y en 1 clic." data-en="Up to 10 kids playing together in the living room, or anywhere using a 3rd phone's Hotspot. No accounts, no ads, 1-click setup.">
-            Hasta 10 niños jugando a la vez en el mismo salón, o fuera de casa usando un tercer móvil con Hotspot. Sin registros, sin anuncios y en 1 clic.
+          <p class="lead" data-en="Up to 10 kids playing together in the living room, or anywhere using a 3rd phone's Hotspot. No accounts, no ads, 1-click setup." data-es="Hasta 10 niños jugando a la vez en el mismo salón, o fuera de casa usando un tercer móvil con Hotspot. Sin registros, sin anuncios y en 1 clic.">
+            Up to 10 kids playing together in the living room, or anywhere using a 3rd phone's Hotspot. No accounts, no ads, 1-click setup.
           </p>
           <div class="hero-actions">
-            <a href="#install" class="btn btn-gold btn-lg" data-es="🚀 Descargar e Instalar Ahora" data-en="🚀 Download & Install Now">🚀 Descargar e Instalar Ahora</a>
-            <a href="#hotspot" class="btn btn-ghost btn-lg" data-es="📱 Jugar con 3 Móviles sin PC" data-en="📱 Play with 3 Phones (No PC)">📱 Jugar con 3 Móviles sin PC</a>
+            <a href="#install" class="btn btn-gold btn-lg" data-en="🚀 Download & Install Now" data-es="🚀 Descargar e Instalar Ahora">🚀 Download & Install Now</a>
+            <a href="#hotspot" class="btn btn-ghost btn-lg" data-en="📱 Play with 3 Phones (No PC)" data-es="📱 Jugar con 3 Móviles sin PC">📱 Play with 3 Phones (No PC)</a>
           </div>
-          <div class="meta-line" id="versionBadge">Cargando última versión desde Cloudflare...</div>
+          <div class="meta-line" id="versionBadge">Loading latest version from Cloudflare...</div>
         </div>
         <div class="hero-visual">
           <img src="assets/logo.jpg" alt="wPokemon Kids Arena Logo" class="hero-logo" />
@@ -49,27 +50,27 @@
 
     <section id="modos" class="section">
       <div class="container">
-        <h2 class="section-title" data-es="✨ Pensado para emocionar desde el segundo 1" data-en="✨ Built to excite from second 1">✨ Pensado para emocionar desde el segundo 1</h2>
+        <h2 class="section-title" data-en="✨ Built to excite from second 1" data-es="✨ Pensado para emocionar desde el segundo 1">✨ Built to excite from second 1</h2>
         <div class="cards-3">
           <article class="card">
             <div class="card-emoji">⚡🔥💧</div>
-            <h3 data-es="Mando Súper Intuitivo" data-en="Kid-Friendly Controller">Mando Súper Intuitivo</h3>
-            <p data-es="Splash con sonido arcade, cartas grandes con emojis de elemento, botón 🎲 para nombre aleatorio y súper ataque ⚡ ¡SÚPER! pulsante." data-en="Arcade splash sound, big element emoji cards, 🎲 random name button, and pulsing ⚡ SUPER! attack.">
-              Splash con sonido arcade, cartas grandes con emojis de elemento, botón 🎲 para nombre aleatorio y súper ataque ⚡ ¡SÚPER! pulsante.
+            <h3 data-en="Kid-Friendly Controller" data-es="Mando Súper Intuitivo">Kid-Friendly Controller</h3>
+            <p data-en="Arcade splash sound, big element emoji cards, 🎲 random name button, and pulsing ⚡ SUPER! attack." data-es="Splash con sonido arcade, cartas grandes con emojis de elemento, botón 🎲 para nombre aleatorio y súper ataque ⚡ ¡SÚPER! pulsante.">
+              Arcade splash sound, big element emoji cards, 🎲 random name button, and pulsing ⚡ SUPER! attack.
             </p>
           </article>
           <article class="card">
             <div class="card-emoji">🏠🍄🧬</div>
-            <h3 data-es="Boss Aleatorio, Minicasa y 4 Montículos" data-en="Random Boss, Minicasa & 4 Mounds">Boss Aleatorio, Minicasa y 4 Montículos</h3>
-            <p data-es="Un Boss único (nunca repetido) descansa en su casita. Despiértalo para pelear en el sitio sin teletransportes: excava montículos verde, marrón o rojo, mientras el Boss usa su 4.º montículo morado para evolucionar y vuelve a dormir al acabar." data-en="A unique random Boss rests in its Minicasa. Wake it up to fight in-place: dig green, brown, or red mounds while the Boss uses its exclusive purple mound to evolve—and returns to sleep after battle.">
-              Un Boss único (nunca repetido) descansa en su casita. Despiértalo para pelear en el sitio sin teletransportes: excava montículos verde, marrón o rojo, mientras el Boss usa su 4.º montículo morado para evolucionar y vuelve a dormir al acabar.
+            <h3 data-en="Random Boss, Minicasa & 4 Mounds" data-es="Boss Aleatorio, Minicasa y 4 Montículos">Random Boss, Minicasa & 4 Mounds</h3>
+            <p data-en="A unique random Boss rests in its Minicasa. Wake it up to fight in-place: dig green, brown, or red mounds while the Boss uses its exclusive purple mound to evolve—and returns to sleep after battle." data-es="Un Boss único (nunca repetido) descansa en su casita. Despiértalo para pelear en el sitio sin teletransportes: excava montículos verde, marrón o rojo, mientras el Boss usa su 4.º montículo morado para evolucionar y vuelve a dormir al acabar.">
+              A unique random Boss rests in its Minicasa. Wake it up to fight in-place: dig green, brown, or red mounds while the Boss uses its exclusive purple mound to evolve—and returns to sleep after battle.
             </p>
           </article>
           <article class="card">
             <div class="card-emoji">⭐⭐⭐</div>
-            <h3 data-es="Cero Lectura Obligatoria" data-en="Zero Reading Required">Cero Lectura Obligatoria</h3>
-            <p data-es="El botón de ataque cambia automáticamente a ⛏ CURAR / EVOL. / FURIA al pisar un montículo y celebra cada victoria con 3 estrellas doradas." data-en="The attack button morphs into ⛏ HEAL / EVOLVE / RAGE near mounds and celebrates every win with 3 golden stars.">
-              El botón de ataque cambia automáticamente a ⛏ CURAR / EVOL. / FURIA al pisar un montículo y celebra cada victoria con 3 estrellas doradas.
+            <h3 data-en="Zero Reading Required" data-es="Cero Lectura Obligatoria">Zero Reading Required</h3>
+            <p data-en="The attack button morphs into ⛏ HEAL / EVOLVE / RAGE near mounds and celebrates every win with 3 golden stars." data-es="El botón de ataque cambia automáticamente a ⛏ CURAR / EVOL. / FURIA al pisar un montículo y celebra cada victoria con 3 estrellas doradas.">
+              The attack button morphs into ⛏ HEAL / EVOLVE / RAGE near mounds and celebrates every win with 3 golden stars.
             </p>
           </article>
         </div>
@@ -78,22 +79,22 @@
 
     <section id="hotspot" class="section section-alt">
       <div class="container">
-        <h2 class="section-title" data-es="📱 ¿Fuera de casa? Modo 3 Móviles sin Ordenador" data-en="📱 Away from home? 3-Phone Hotspot Mode">📱 ¿Fuera de casa? Modo 3 Móviles sin Ordenador</h2>
+        <h2 class="section-title" data-en="📱 Away from home? 3-Phone Hotspot Mode" data-es="📱 ¿Fuera de casa? Modo 3 Móviles sin Ordenador">📱 Away from home? 3-Phone Hotspot Mode</h2>
         <div class="steps-grid">
           <div class="step-box">
             <span class="step-num">1</span>
-            <h4 data-es="Comparte Wi-Fi (Hotspot)" data-en="Turn on Wi-Fi Hotspot">Comparte Wi-Fi (Hotspot)</h4>
-            <p data-es="Tu teléfono crea la red local. Los móviles de los niños se conectan a tu Wi-Fi." data-en="Your phone shares its Wi-Fi Hotspot. Kids' phones connect to it.">Tu teléfono crea la red local. Los móviles de los niños se conectan a tu Wi-Fi.</p>
+            <h4 data-en="Turn on Wi-Fi Hotspot" data-es="Comparte Wi-Fi (Hotspot)">Turn on Wi-Fi Hotspot</h4>
+            <p data-en="Your phone shares its Wi-Fi Hotspot. Kids' phones connect to it." data-es="Tu teléfono crea la red local. Los móviles de los niños se conectan a tu Wi-Fi.">Your phone shares its Wi-Fi Hotspot. Kids' phones connect to it.</p>
           </div>
           <div class="step-box">
             <span class="step-num">2</span>
-            <h4 data-es="Activa 'Usar este móvil como Arena'" data-en="Tap 'Use this phone as Arena'">Activa 'Usar este móvil como Arena'</h4>
-            <p data-es="Al no detectar un PC, la app te muestra el botón morado para convertir ese móvil en la pantalla Arena (con toggle PvP/Boss)." data-en="With no PC on the network, tap the purple button to turn that phone into the live Arena screen (with PvP/Boss toggle).">Al no detectar un PC, la app te muestra el botón morado para convertir ese móvil en la pantalla Arena (con toggle PvP/Boss).</p>
+            <h4 data-en="Tap 'Use this phone as Arena'" data-es="Activa 'Usar este móvil como Arena'">Tap 'Use this phone as Arena'</h4>
+            <p data-en="With no PC on the network, tap the purple button to turn that phone into the live Arena screen (with PvP/Boss toggle)." data-es="Al no detectar un PC, la app te muestra el botón morado para convertir ese móvil en la pantalla Arena (con toggle PvP/Boss).">With no PC on the network, tap the purple button to turn that phone into the live Arena screen (with PvP/Boss toggle).</p>
           </div>
           <div class="step-box">
             <span class="step-num">3</span>
-            <h4 data-es="Los niños entran en 1 toque" data-en="Kids join in 1 tap">Los niños entran en 1 toque</h4>
-            <p data-es="Sus teléfonos detectan tu móvil automáticamente y se convierten en mandos para jugar al instante." data-en="Their phones auto-discover yours and turn into game controllers immediately.">Sus teléfonos detectan tu móvil automáticamente y se convierten en mandos para jugar al instante.</p>
+            <h4 data-en="Kids join in 1 tap" data-es="Los niños entran en 1 toque">Kids join in 1 tap</h4>
+            <p data-en="Their phones auto-discover yours and turn into game controllers immediately." data-es="Sus teléfonos detectan tu móvil automáticamente y se convierten en mandos para jugar al instante.">Their phones auto-discover yours and turn into game controllers immediately.</p>
           </div>
         </div>
       </div>
@@ -101,49 +102,46 @@
 
     <section id="install" class="section">
       <div class="container">
-        <h2 class="section-title" data-es="⬇️ Instalar wPokemon Kids Arena" data-en="⬇️ Install wPokemon Kids Arena">⬇️ Instalar wPokemon Kids Arena</h2>
-        <p class="section-sub" id="detectedBanner">Detectando tu dispositivo...</p>
+        <h2 class="section-title" data-en="⬇️ Install wPokemon Kids Arena" data-es="⬇️ Instalar wPokemon Kids Arena">⬇️ Install wPokemon Kids Arena</h2>
+        <p class="section-sub" id="detectedBanner">Detecting your device...</p>
 
         <div class="install-grid">
-          <!-- Android -->
           <div class="install-card" data-os="android">
             <div class="os-badge">ANDROID</div>
-            <h3>📱 App Mando + Arena Móvil</h3>
-            <p data-es="Instálala en los móviles de los niños (y en el tuyo si usas Hotspot)." data-en="Install on kids' phones (and yours for Mobile Hotspot Arena).">Instálala en los móviles de los niños (y en el tuyo si usas Hotspot).</p>
+            <h3 data-en="📱 Controller + Mobile Arena App" data-es="📱 App Mando + Arena Móvil">📱 Controller + Mobile Arena App</h3>
+            <p data-en="Install on kids' phones (and yours for Mobile Hotspot Arena)." data-es="Instálala en los móviles de los niños (y en el tuyo si usas Hotspot).">Install on kids' phones (and yours for Mobile Hotspot Arena).</p>
             <a class="btn btn-green btn-block" href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" download>
-              ⬇️ Descargar APK (<span data-size="wpokemon-kids-controller.apk">~9.7 MB</span>)
+              <span data-en="⬇️ Download APK" data-es="⬇️ Descargar APK">⬇️ Download APK</span> (<span data-size="wpokemon-kids-controller.apk">~9.8 MB</span>)
             </a>
             <div class="qr-box">
-              <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" alt="QR Descargar APK" />
-              <small data-es="Escanea con la cámara del móvil para instalar directo" data-en="Scan with your phone camera to install directly">Escanea con la cámara del móvil para instalar directo</small>
+              <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" alt="QR Download APK" />
+              <small data-en="Scan with your phone camera to install directly" data-es="Escanea con la cámara del móvil para instalar directo">Scan with your phone camera to install directly</small>
             </div>
           </div>
 
-          <!-- Linux -->
           <div class="install-card" data-os="linux">
             <div class="os-badge">LINUX x64</div>
-            <h3>🐧 Arena para Ordenador Linux</h3>
-            <p data-es="Binario nativo con acceso directo al menú y autoarranque al encender." data-en="Native binary with menu shortcut and auto-start on login.">Binario nativo con acceso directo al menú y autoarranque al encender.</p>
+            <h3 data-en="🐧 Arena for Linux PC" data-es="🐧 Arena para Ordenador Linux">🐧 Arena for Linux PC</h3>
+            <p data-en="Native binary with menu shortcut and auto-start on login." data-es="Binario nativo con acceso directo al menú y autoarranque al encender.">Native binary with menu shortcut and auto-start on login.</p>
             <a class="btn btn-blue btn-block" href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-arena-linux-x64" download>
-              ⬇️ Descargar Binario Linux (<span data-size="wpokemon-kids-arena-linux-x64">~25 MB</span>)
+              <span data-en="⬇️ Download Linux Binary" data-es="⬇️ Descargar Binario Linux">⬇️ Download Linux Binary</span> (<span data-size="wpokemon-kids-arena-linux-x64">~25 MB</span>)
             </a>
             <div class="cmd-box">
               <code id="linuxCmd">curl -fsSL https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.sh | bash</code>
-              <button class="copy-btn" data-copy="linuxCmd" type="button">Copiar</button>
+              <button class="copy-btn" data-copy="linuxCmd" type="button" data-en="Copy" data-es="Copiar">Copy</button>
             </div>
           </div>
 
-          <!-- Windows -->
           <div class="install-card" data-os="windows">
             <div class="os-badge">WINDOWS x64</div>
-            <h3>🪟 Arena para Windows</h3>
-            <p data-es="Ejecutable directo sin dependencias ni instalaciones complejas." data-en="Standalone executable with zero dependencies.">Ejecutable directo sin dependencias ni instalaciones complejas.</p>
+            <h3 data-en="🪟 Arena for Windows" data-es="🪟 Arena para Windows">🪟 Arena for Windows</h3>
+            <p data-en="Standalone executable with zero dependencies." data-es="Ejecutable directo sin dependencias ni instalaciones complejas.">Standalone executable with zero dependencies.</p>
             <a class="btn btn-purple btn-block" href="https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-arena-win-x64.exe" download>
-              ⬇️ Descargar .EXE Windows (<span data-size="wpokemon-kids-arena-win-x64.exe">~25 MB</span>)
+              <span data-en="⬇️ Download Windows .EXE" data-es="⬇️ Descargar .EXE Windows">⬇️ Download Windows .EXE</span> (<span data-size="wpokemon-kids-arena-win-x64.exe">~25 MB</span>)
             </a>
             <div class="cmd-box">
               <code id="winCmd">irm https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.ps1 | iex</code>
-              <button class="copy-btn" data-copy="winCmd" type="button">Copiar</button>
+              <button class="copy-btn" data-copy="winCmd" type="button" data-en="Copy" data-es="Copiar">Copy</button>
             </div>
           </div>
         </div>
@@ -154,7 +152,7 @@
   <footer class="footer">
     <div class="container footer-inner">
       <span>wPokemon Kids Arena • <a href="https://github.com/wisrovi/pokemon-pets-game" target="_blank" rel="noopener">GitHub</a> • <a href="https://wisrovi.dev" target="_blank" rel="noopener">wisrovi.dev</a></span>
-      <span>Cloudflare R2 + Pages CDN</span>
+      <span>GitHub Pages + Cloudflare R2 CDN</span>
     </div>
   </footer>
 
