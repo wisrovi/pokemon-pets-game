@@ -3,7 +3,7 @@ package types
 const (
 	ArenaWidth  = 1280.0
 	ArenaHeight = 720.0
-	WallMargin  = 48.0
+	WallMargin  = 16.0
 
 	DiscoveryPort = 47850
 	WebSocketPort = 47851
@@ -95,6 +95,13 @@ type BossView struct {
 	ActionText string  `json:"actionText,omitempty"`
 }
 
+type HouseView struct {
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	Sleeping bool    `json:"sleeping"`
+	Shaking  bool    `json:"shaking"`
+}
+
 // ArenaSnapshot is broadcast from the Host to the Overlay and Android controllers.
 type ArenaSnapshot struct {
 	Type          string           `json:"type"` // ARENA_STATE
@@ -108,6 +115,7 @@ type ArenaSnapshot struct {
 	WinnerSpecie  string           `json:"winnerSpecie,omitempty"`
 	ScreenShake   float64          `json:"screenShake"`
 	MagnetActive  bool             `json:"magnetActive"`
+	House         *HouseView       `json:"house,omitempty"`
 	Boss          *BossView        `json:"boss,omitempty"`
 	Players       []PlayerView     `json:"players"`
 	Projectiles   []ProjectileView `json:"projectiles"`
