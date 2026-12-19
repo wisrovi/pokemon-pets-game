@@ -312,6 +312,7 @@ func (e *ArenaEngine) TriggerHouseClick() bool {
 		e.boss.actionText = "🐾 WALKING DOGGY!"
 		e.boss.actionTimer = 2.2
 		e.emit("spawn", e.boss.actionText, e.boss.element, e.boss.x, e.boss.y-40, 0)
+		e.activateBossFightInPlaceLocked()
 		return true
 	}
 	if e.boss != nil && e.boss.hp > 0 && e.boss.clickCD <= 0 {
@@ -644,6 +645,7 @@ func (e *ArenaEngine) TriggerAttack(id string) bool {
 				e.boss.actionText = "THIEF IN MY YARD!"
 				e.boss.actionTimer = 2.2
 				e.emit("ultimate", "THIEF IN MY YARD!", "dragon", e.house.x, e.house.y-50, 0)
+				e.activateBossFightInPlaceLocked()
 			}
 			return true
 		}
@@ -815,6 +817,18 @@ func (e *ArenaEngine) aimAssistLocked(f *fighter, maxDist, maxAngleDeg float64) 
 	return bestX, bestY
 }
 
+func (e *ArenaEngine) activateBossFightInPlaceLocked() {
+	if e.phase == "warm_up" && len(e.players) >= 1 {
+		e.phase = "fighting"
+		e.phaseTimer = roundDurationSec
+		e.pickupTimer = 5.0
+		e.matchNumber++
+		for _, f := range e.players {
+			f.state = "active"
+		}
+	}
+}
+
 func (e *ArenaEngine) startCountdownLocked() {
 	e.phase = "countdown"
 	e.phaseTimer = countdownDuration
@@ -903,6 +917,8 @@ func (e *ArenaEngine) Step(dt float64) {
 	case "ended":
 		e.phaseTimer -= dt
 		if e.phaseTimer <= 0 {
+			e.projectiles = nil
+			e.pickups = nil
 			// When a battle ends, the Boss always returns home to sleep until bothered again.
 			if e.mode == "boss" {
 				e.mode = "pvp"
@@ -1384,6 +1400,7 @@ func (e *ArenaEngine) stepProjectilesLocked(dt float64) {
 				e.boss.actionTimer = 2.2
 				e.screenShake = 0.4
 				e.emit("ultimate", "WHO WOKE ME UP?!", "dragon", e.house.x, e.house.y-50, 0)
+				e.activateBossFightInPlaceLocked()
 			}
 		}
 
