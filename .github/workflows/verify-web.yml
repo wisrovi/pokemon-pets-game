@@ -1,0 +1,26 @@
+name: Verify Web Portal
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "scripts/verify_web.sh"]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JS syntax & local assets
+        run: |
+          node --check docs/app.js
+          node --check docs/sw.js
+          node -e '
+            const fs = require("fs");
+            JSON.parse(fs.readFileSync("docs/manifest.json", "utf8"));
+            const html = fs.readFileSync("docs/index.html", "utf8");
+            for (const m of html.matchAll(/(?:src|href)="(assets\/[^"]+|media\/[^"]+|offline\.html)"/g)) {
+              if (!fs.existsSync("docs/" + m[1])) { console.error("Missing:", m[1]); process.exit(1); }
+            }
+            console.log("CI Web Asset & Syntax Check PASSED");
+          '
