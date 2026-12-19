@@ -572,6 +572,31 @@ a { color: inherit; text-decoration: none; }
 }
 .svg-topo { max-width: 640px; margin: 18px auto 0; opacity: 0.9; }
 .wc-card.super-ready { border-color: var(--gold); box-shadow: 0 0 24px rgba(250, 204, 21, 0.35); }
+.emoji-nicks { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.skeleton-row {
+  height: 40px; border-radius: 12px;
+  background: linear-gradient(90deg, var(--bg) 25%, var(--border) 50%, var(--bg) 75%);
+  background-size: 200% 100%; animation: shimmer 1.3s infinite;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.synergy-badge {
+  padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 800;
+  background: rgba(34, 197, 94, 0.16); color: var(--green); border: 1px solid var(--green);
+}
+.mobile-bottom-bar {
+  display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 48;
+  background: var(--topbar-bg); backdrop-filter: blur(12px); border-top: 1px solid var(--border);
+  padding: 6px 8px; justify-content: space-around; align-items: center;
+}
+.mobile-bottom-bar a {
+  display: flex; flex-direction: column; align-items: center; font-size: 0.72rem; font-weight: 800;
+  padding: 4px 10px; border-radius: 10px;
+}
+.mobile-bottom-bar a.mbb-gold { background: var(--gold); color: #0f172a; }
+@media (max-width: 960px) {
+  .mobile-bottom-bar { display: flex; }
+  body { padding-bottom: 58px; }
+}
 @media print {
   header, footer, #bgParticles, #playable-arena, #videos, #contact, .back-to-top, .mobile-fab { display: none !important; }
   body { background: #fff !important; color: #000 !important; }
