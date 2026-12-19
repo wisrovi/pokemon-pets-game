@@ -1,3 +1,7 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self' https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev https://api.qrserver.com; img-src 'self' data: https://api.qrserver.com https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev; media-src 'self' https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev; connect-src 'self' https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev ws: wss:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 /sw.js
