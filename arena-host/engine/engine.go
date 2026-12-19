@@ -95,6 +95,7 @@ type fighter struct {
 	hitFlashTimer  float64
 	respawnTimer   float64
 	wallCD         float64
+	digCD          float64
 	idleCombatSec  float64
 	magnetPulled   bool
 	kills          int
@@ -576,6 +577,27 @@ func (e *ArenaEngine) TriggerAttack(id string) bool {
 	f.attackCD = basicAttackCD
 	f.idleCombatSec = 0
 
+	// If player is right next to the Boss Minicasa and digCD == 0, excavate a secret item!
+	if math.Hypot(f.x-e.house.x, f.y-e.house.y) <= houseRadius+48 && f.digCD <= 0 {
+		f.digCD = 10.0
+		e.house.shakeTimer = 0.7
+		e.excavatePlayerLootLocked(f)
+		if e.house.sleeping {
+			e.house.sleeping = false
+			e.mode = "boss"
+			e.spawnBossLocked()
+			e.boss.x = e.house.x - 65
+			e.boss.y = e.house.y - 35
+			e.boss.vz = 320
+			e.boss.aiState = "fight"
+			e.boss.petActive = false
+			e.boss.actionText = "THIEF AT MY HOUSE!"
+			e.boss.actionTimer = 2.2
+			e.emit("ultimate", "THIEF AT MY HOUSE!", "dragon", e.house.x, e.house.y-50, 0)
+		}
+		return true
+	}
+
 	dirX, dirY := e.aimAssistLocked(f, 480.0, 35.0)
 	speed := 520.0
 	dmg := 14
@@ -650,6 +672,58 @@ func (e *ArenaEngine) TriggerUltimate(id string) bool {
 	})
 	e.emit("ultimate", f.name+" ULTRA!", f.element, f.x, f.y-30, 38)
 	return true
+}
+
+var evolveMap = map[string]string{
+	"pichu":       "pikachu",
+	"pikachu":     "raichu",
+	"charmander":  "charizard",
+	"charmeleon":  "charizard",
+	"squirtle":    "blastoise",
+	"wartortle":   "blastoise",
+	"bulbasaur":   "venusaur",
+	"ivysaur":     "venusaur",
+	"eevee":       "sylveon",
+	"torchic":     "blaziken",
+	"combusken":   "blaziken",
+	"mudkip":      "swampert",
+	"marshtomp":   "swampert",
+	"treecko":     "sceptile",
+	"grovyle":     "sceptile",
+	"shinx":       "luxray",
+	"luxio":       "luxray",
+	"togepi":      "togetic",
+	"snivy":       "servine",
+	"tepig":       "pignite",
+	"oshawott":    "samurott",
+	"turtwig":     "torterra",
+	"grotle":      "torterra",
+	"piplup":      "empoleon",
+	"zorua":       "zoroark",
+	"zorua_hisui": "zoroark_hisui",
+}
+
+func (e *ArenaEngine) excavatePlayerLootLocked(f *fighter) {
+	roll := e.rng.Intn(3)
+	switch roll {
+	case 0:
+		f.hp = min(f.maxHP, f.hp+40)
+		e.emit("pickup", "💊 +40 HP!", "grass", f.x, f.y-36, 40)
+	case 1:
+		if next, ok := evolveMap[f.specie]; ok {
+			f.specie = next
+			f.hp = min(f.maxHP, f.hp+25)
+			f.shieldTimer = 2.5
+			e.emit("ultimate", "💎 EVOLVED!", f.element, f.x, f.y-42, 0)
+		} else {
+			f.rage = 100
+			f.shieldTimer = 3.0
+			e.emit("pickup", "💎 MAX FURY!", "electric", f.x, f.y-36, 100)
+		}
+	default:
+		f.rage = min(100, f.rage+55)
+		e.emit("pickup", "⚡ +FURY!", "electric", f.x, f.y-36, 55)
+	}
 }
 
 func (e *ArenaEngine) aimAssistLocked(f *fighter, maxDist, maxAngleDeg float64) (float64, float64) {
@@ -849,6 +923,9 @@ func (e *ArenaEngine) stepFightersLocked(dt float64) {
 		}
 		if f.wallCD > 0 {
 			f.wallCD -= dt
+		}
+		if f.digCD > 0 {
+			f.digCD -= dt
 		}
 
 		if f.state == "ko" {
