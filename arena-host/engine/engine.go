@@ -41,7 +41,7 @@ type dirtMound struct {
 	id           string
 	offsetX      float64
 	offsetY      float64
-	shiny        bool
+	kind         string // green, brown, red
 	diggingTimer float64
 	respawnTimer float64
 }
@@ -172,9 +172,9 @@ func NewArenaEngine(hostName string) *ArenaEngine {
 			sleeping: true,
 		},
 		mounds: []*dirtMound{
-			{id: "m1", offsetX: -105, offsetY: -22, shiny: false},
-			{id: "m2", offsetX: -55, offsetY: -92, shiny: true},
-			{id: "m3", offsetX: -155, offsetY: 28, shiny: false},
+			{id: "m1", offsetX: -68, offsetY: -10, kind: "brown"},
+			{id: "m2", offsetX: -42, offsetY: -56, kind: "green"},
+			{id: "m3", offsetX: -84, offsetY: 30, kind: "red"},
 		},
 		players: make(map[string]*fighter),
 		phase:   "warm_up",
@@ -260,6 +260,32 @@ func (e *ArenaEngine) MoveHouse(x, y float64) {
 	}
 	e.house.x = x
 	e.house.y = y
+}
+
+// MoveMound relocates an individual garden dirt mound anywhere on screen.
+func (e *ArenaEngine) MoveMound(id string, x, y float64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if math.IsNaN(x) || math.IsNaN(y) {
+		return
+	}
+	if x < 30 {
+		x = 30
+	} else if x > types.ArenaWidth-30 {
+		x = types.ArenaWidth - 30
+	}
+	if y < 30 {
+		y = 30
+	} else if y > types.ArenaHeight-30 {
+		y = types.ArenaHeight - 30
+	}
+	for _, m := range e.mounds {
+		if m.id == id {
+			m.offsetX = x - e.house.x
+			m.offsetY = y - e.house.y
+			break
+		}
+	}
 }
 
 // TriggerHouseClick wakes the Boss from its Minicasa when clicked.
@@ -599,11 +625,11 @@ func (e *ArenaEngine) TriggerAttack(id string) bool {
 		}
 		mx := e.house.x + m.offsetX
 		my := e.house.y + m.offsetY
-		if math.Hypot(f.x-mx, f.y-my) <= 54 && f.digCD <= 0 {
+		if math.Hypot(f.x-mx, f.y-my) <= 44 && f.digCD <= 0 {
 			f.digCD = 10.0
 			m.diggingTimer = 0.5
 			m.respawnTimer = 14.0
-			e.excavatePlayerLootLocked(f, m.shiny, mx, my)
+			e.excavatePlayerLootLocked(f, m.kind, mx, my)
 			// Noise risk: mound closest to house (m1) or 25% chance wakes the Boss!
 			if e.house.sleeping && (m.id == "m1" || e.rng.Intn(4) == 0) {
 				e.house.sleeping = false
@@ -728,8 +754,9 @@ var evolveMap = map[string]string{
 	"zorua_hisui": "zoroark_hisui",
 }
 
-func (e *ArenaEngine) excavatePlayerLootLocked(f *fighter, isShiny bool, mx, my float64) {
-	if isShiny {
+func (e *ArenaEngine) excavatePlayerLootLocked(f *fighter, kind string, mx, my float64) {
+	switch kind {
+	case "red":
 		if next, ok := evolveMap[f.specie]; ok {
 			f.specie = next
 			f.hp = min(f.maxHP, f.hp+25)
@@ -740,12 +767,10 @@ func (e *ArenaEngine) excavatePlayerLootLocked(f *fighter, isShiny bool, mx, my 
 		f.rage = 100
 		f.shieldTimer = 3.0
 		e.emit("pickup", "💎 MAX FURY!", "electric", mx, my-32, 100)
-		return
-	}
-	if e.rng.Intn(2) == 0 {
+	case "green":
 		f.hp = min(f.maxHP, f.hp+40)
 		e.emit("pickup", "💊 +40 HP!", "grass", mx, my-32, 40)
-	} else {
+	default: // brown
 		f.rage = min(100, f.rage+55)
 		e.emit("pickup", "⚡ +FURY!", "electric", mx, my-32, 55)
 	}
@@ -849,8 +874,6 @@ func (e *ArenaEngine) Step(dt float64) {
 			m.respawnTimer -= dt
 			if m.respawnTimer <= 0 {
 				m.respawnTimer = 0
-				// Rotate which mound is shiny when it respawns
-				m.shiny = e.rng.Intn(3) == 0
 			}
 		}
 	}
@@ -1704,14 +1727,12 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 
 	mounds := make([]types.MoundView, 0, len(e.mounds))
 	for _, m := range e.mounds {
-		if m.respawnTimer > 0 && m.diggingTimer <= 0 {
-			continue
-		}
 		mounds = append(mounds, types.MoundView{
 			ID:      m.id,
 			X:       e.house.x + m.offsetX,
 			Y:       e.house.y + m.offsetY,
-			Shiny:   m.shiny,
+			Kind:    m.kind,
+			Empty:   m.respawnTimer > 0,
 			Digging: m.diggingTimer > 0,
 		})
 	}
