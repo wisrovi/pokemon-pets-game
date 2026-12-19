@@ -111,6 +111,9 @@ type fighter struct {
 	damageDealt    int
 	lastHitBy      string
 	colorIndex     int
+	combo          int
+	comboTimer     float64
+	isBot          bool
 }
 
 type projectile struct {
@@ -155,8 +158,86 @@ type ArenaEngine struct {
 	winnerID     string
 	winnerName   string
 	winnerSpecie string
+	winnerKills  int
+	winnerDmg    int
 	matchNumber  int
 	rng          *rand.Rand
+}
+
+// ElementalMultiplier returns 1.25 when atkElem has a type advantage over defElem.
+func ElementalMultiplier(atkElem, defElem string) float64 {
+	a := strings.ToLower(strings.TrimSpace(atkElem))
+	d := strings.ToLower(strings.TrimSpace(defElem))
+	if (a == "electric" && d == "water") ||
+		(a == "water" && d == "fire") ||
+		(a == "fire" && d == "grass") ||
+		(a == "grass" && d == "electric") {
+		return 1.25
+	}
+	return 1.0
+}
+
+// SpawnBot adds an AI practice fighter to the arena and returns its player ID.
+func (e *ArenaEngine) SpawnBot(specie string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if strings.TrimSpace(specie) == "" {
+		starters := []string{"pikachu", "charmander", "squirtle", "bulbasaur", "eevee", "riolu"}
+		specie = starters[len(e.players)%len(starters)]
+	}
+	elemMap := map[string]string{
+		"pikachu": "electric", "charmander": "fire", "squirtle": "water",
+		"bulbasaur": "grass", "eevee": "normal", "riolu": "fighting",
+	}
+	elem := elemMap[strings.ToLower(specie)]
+	if elem == "" {
+		elem = "electric"
+	}
+	id := fmt.Sprintf("bot_%d", len(e.players)+1)
+	name := strings.ToUpper(specie[:1]) + specie[1:] + "Bot"
+	e.mu.Unlock()
+	e.JoinPlayer(id, name, specie, elem)
+	e.mu.Lock()
+	if f, ok := e.players[id]; ok {
+		f.isBot = true
+	}
+	return id
+}
+
+// ResetRound resets the arena to warm_up, clears bots, and puts the Minicasa Boss back to sleep.
+func (e *ArenaEngine) ResetRound() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.phase = "warm_up"
+	e.phaseTimer = 0
+	e.winnerID = ""
+	e.winnerName = ""
+	e.winnerSpecie = ""
+	e.winnerKills = 0
+	e.winnerDmg = 0
+	e.projectiles = nil
+	e.pickups = nil
+	e.boss = nil
+	e.mode = "pvp"
+	e.house.sleeping = true
+	for id, f := range e.players {
+		if f.isBot {
+			delete(e.players, id)
+		} else {
+			f.hp = f.maxHP
+			f.hearts = f.maxHearts
+			f.rage = 0
+			f.combo = 0
+			f.state = "active"
+		}
+	}
+	keptOrder := e.playerOrder[:0]
+	for _, pid := range e.playerOrder {
+		if _, ok := e.players[pid]; ok {
+			keptOrder = append(keptOrder, pid)
+		}
+	}
+	e.playerOrder = keptOrder
 }
 
 func NewArenaEngine(hostName string) *ArenaEngine {
@@ -1071,6 +1152,57 @@ func (e *ArenaEngine) stepFightersLocked(dt float64) {
 		if f.digCD > 0 {
 			f.digCD -= dt
 		}
+		if f.comboTimer > 0 {
+			f.comboTimer -= dt
+			if f.comboTimer <= 0 {
+				f.combo = 0
+			}
+		}
+
+		// Simple AI steering & firing for spawned practice bots
+		if f.isBot && f.state == "active" {
+			var tx, ty float64
+			hasTarget := false
+			if e.mode == "boss" && e.boss != nil && e.boss.hp > 0 {
+				tx, ty, hasTarget = e.boss.x, e.boss.y, true
+			} else {
+				bestD := 1e9
+				for _, other := range e.players {
+					if other.id == f.id || other.state != "active" {
+						continue
+					}
+					d := math.Hypot(other.x-f.x, other.y-f.y)
+					if d < bestD {
+						bestD, tx, ty, hasTarget = d, other.x, other.y, true
+					}
+				}
+			}
+			if hasTarget {
+				dx, dy := tx-f.x, ty-f.y
+				d := math.Hypot(dx, dy)
+				if d > 190 {
+					f.inputX, f.inputY = dx/d, dy/d
+				} else if d < 110 && d > 1 {
+					f.inputX, f.inputY = -dx/d, -dy/d
+				} else {
+					f.inputX, f.inputY = -dy/max(1, d)*0.6, dx/max(1, d)*0.6
+				}
+				if d > 1 {
+					f.facingX, f.facingY = dx/d, dy/d
+				}
+				if f.attackCD <= 0 && (e.phase == "fighting" || e.mode == "boss") {
+					if f.rage >= 100 {
+						e.mu.Unlock()
+						e.TriggerUltimate(f.id)
+						e.mu.Lock()
+					} else {
+						e.mu.Unlock()
+						e.TriggerAttack(f.id)
+						e.mu.Lock()
+					}
+				}
+			}
+		}
 
 		if f.state == "ko" {
 			continue
@@ -1579,6 +1711,19 @@ func (e *ArenaEngine) applyDamageLocked(target *fighter, attackerID, element str
 	}
 
 	target.hp -= dmg
+	if e.rng.Float64() < 0.15 {
+		critBonus := max(1, dmg/2)
+		target.hp -= critBonus
+		dmg += critBonus
+		e.emit("damage", "CRIT!", element, target.x+16, target.y-42, critBonus)
+	}
+	mult := ElementalMultiplier(element, target.element)
+	if mult > 1.0 {
+		bonus := max(1, int(float64(dmg)*0.25))
+		target.hp -= bonus
+		dmg += bonus
+		e.emit("damage", "SUPER!", element, target.x-16, target.y-42, bonus)
+	}
 	target.vx += kx
 	target.vy += ky
 	target.hitFlashTimer = 0.18
@@ -1588,6 +1733,11 @@ func (e *ArenaEngine) applyDamageLocked(target *fighter, attackerID, element str
 		target.lastHitBy = attackerID
 		if atk, ok := e.players[attackerID]; ok {
 			atk.damageDealt += dmg
+			atk.combo++
+			atk.comboTimer = 3.0
+			if atk.combo >= 3 {
+				e.emit("damage", fmt.Sprintf("%dx COMBO!", atk.combo), element, atk.x, atk.y-48, atk.combo)
+			}
 		}
 	}
 	label := fmt.Sprintf("-%d", dmg)
@@ -1709,8 +1859,12 @@ func (e *ArenaEngine) finishMatchLocked(win *fighter) {
 		e.winnerID = win.id
 		e.winnerName = win.name
 		e.winnerSpecie = win.specie
+		e.winnerKills = win.kills
+		e.winnerDmg = win.damageDealt
 		e.emit("match_end", win.name+" WINS!", win.element, types.ArenaWidth/2, types.ArenaHeight/2, 1)
 	} else {
+		e.winnerKills = 0
+		e.winnerDmg = 0
 		e.emit("match_end", "DRAW!", "normal", types.ArenaWidth/2, types.ArenaHeight/2, 0)
 	}
 }
@@ -1767,6 +1921,8 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 			DamageDealt:   f.damageDealt,
 			ColorIndex:    f.colorIndex,
 			NearMoundKind: nearKind,
+			RespawnSec:    math.Max(0, f.respawnTimer),
+			Combo:         f.combo,
 		})
 	}
 
@@ -1834,6 +1990,7 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 			PetY:        e.boss.petY,
 			HitFlash:    e.boss.hitFlashTimer > 0,
 			ActionText:  e.boss.actionText,
+			Enraged:     e.boss.hp > 0 && e.boss.hp*100 <= e.boss.maxHP*35,
 		}
 	}
 
@@ -1866,6 +2023,8 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		WinnerID:     e.winnerID,
 		WinnerName:   e.winnerName,
 		WinnerSpecie: e.winnerSpecie,
+		WinnerKills:  e.winnerKills,
+		WinnerDmg:    e.winnerDmg,
 		ScreenShake:  e.screenShake,
 		MagnetActive: magnetActive,
 		House:        houseView,
