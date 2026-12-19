@@ -1,8 +1,9 @@
 package com.wpipe.wpokemon.kids.ui
 
 import android.graphics.BitmapFactory
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import android.media.AudioManager
+import android.media.ToneGenerator
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -30,14 +31,25 @@ fun SplashScreen(onFinished: () -> Unit) {
     val context = LocalContext.current
     var started by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (started) 1f else 0.86f,
-        animationSpec = tween(durationMillis = 700),
+        targetValue = if (started) 1f else 0.84f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "splashScale"
     )
     val alpha by animateFloatAsState(
         targetValue = if (started) 1f else 0f,
-        animationSpec = tween(durationMillis = 700),
+        animationSpec = tween(durationMillis = 600),
         label = "splashAlpha"
+    )
+
+    val inf = rememberInfiniteTransition(label = "mascotHop")
+    val hopY by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = -18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(360, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "hopY"
     )
 
     val logoBmp = remember {
@@ -50,7 +62,14 @@ fun SplashScreen(onFinished: () -> Unit) {
 
     LaunchedEffect(Unit) {
         started = true
-        delay(1900L)
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 65)
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
+            delay(220L)
+            tone.release()
+        } catch (_: Exception) {
+        }
+        delay(1750L)
         onFinished()
     }
 
@@ -66,11 +85,11 @@ fun SplashScreen(onFinished: () -> Unit) {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .scale(scale)
                 .alpha(alpha)
-                .padding(24.dp)
+                .padding(18.dp)
         ) {
             if (logoBmp != null) {
                 Image(
@@ -78,24 +97,41 @@ fun SplashScreen(onFinished: () -> Unit) {
                     contentDescription = "wPokemon Kids Arena",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(340.dp)
-                        .height(175.dp)
+                        .width(320.dp)
+                        .height(145.dp)
                         .clip(RoundedCornerShape(22.dp))
                 )
             }
-            Text(
-                text = "¡Tu móvil es el mando, tu pantalla la arena!",
-                color = Color(0xFFFACC15),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SpriteAvatar(
+                    specie = "pikachu",
+                    modifier = Modifier
+                        .size(56.dp)
+                        .offset(y = hopY.dp)
+                )
+                Text(
+                    text = "¡Tu móvil es el mando, tu pantalla la arena!",
+                    color = Color(0xFFFACC15),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                SpriteAvatar(
+                    specie = "charizard",
+                    modifier = Modifier
+                        .size(56.dp)
+                        .offset(y = (-hopY).dp)
+                )
+            }
             LinearProgressIndicator(
                 color = Color(0xFF22C55E),
                 trackColor = Color(0xFF334155),
                 modifier = Modifier
-                    .width(200.dp)
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .width(220.dp)
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(4.dp))
             )
         }
     }
