@@ -91,6 +91,11 @@
     <a href="#install" class="mbb-gold">⬇️ <span>Install</span></a>
   </nav>
 
+  <div id="printFlyerHeader" class="print-only-flyer">
+    <h1>🎮 wPokemon Kids Arena — Birthday &amp; Family Quick Guide</h1>
+    <p>1. Install PC Arena on Windows/Ubuntu • 2. Scan QR for Android APK (or open Web Controller on iPhone) • 3. Tap &amp; Battle!</p>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/wpokemon-kids-controller.apk" alt="APK QR" />
+  </div>
   <main>
     <!-- HERO -->
     <section class="hero">
@@ -271,6 +276,7 @@
               <option value="#a855f7">🟣 Purple</option>
             </select>
             <button id="wcConnectBtn" class="btn btn-green" type="button" data-en="🔌 Connect to Arena" data-es="🔌 Conectar a la Arena">🔌 Connect to Arena</button>
+            <button id="wcPadModeBtn" class="btn btn-ghost" type="button" data-en="🕹️ 360° Joy" data-es="🕹️ Joy 360°">🕹️ 360° Joy</button>
             <button id="wcRetryBtn" class="btn btn-ghost" type="button" hidden>🔄 Retry</button>
             <button id="wcKidModeBtn" class="btn btn-ghost" type="button" data-en="🧸 5yo Big Mode" data-es="🧸 Modo 5 Años">🧸 5yo Big Mode</button>
             <button id="wcVibrateBtn" class="btn btn-ghost" type="button" title="Test Vibration">📳</button>
@@ -283,7 +289,10 @@
             <span id="wcPingBadge" class="cdn-pill" hidden>🟢 LAN Ready</span>
           </div>
           <div id="wcPad" class="wc-pad">
-            <div class="dpad">
+            <div id="wcJoyWrap" class="mini-joystick" hidden title="360° Controller Joystick">
+              <div id="wcJoyKnob" class="mini-joy-knob"></div>
+            </div>
+            <div class="dpad" id="wcDpadWrap">
               <button class="pad-btn wc-dir" data-dx="0" data-dy="-1" type="button">⬆️</button>
               <div class="dpad-mid">
                 <button class="pad-btn wc-dir" data-dx="-1" data-dy="0" type="button">⬅️</button>
@@ -383,6 +392,7 @@
 
         <div class="video-stage reveal">
           <video id="promoVideoPlayer" controls playsinline preload="metadata" poster="assets/logo.jpg"></video>
+          <div id="videoDescText" class="video-desc-text"></div>
           <div class="video-meta-bar">
             <span id="videoSummary" data-en="15s Highlight • Tap Play with Audio" data-es="Resumen 15s • Pulsa Play con Audio">15s Highlight • Tap Play with Audio</span>
             <button id="vidLangBtn" class="mini-link-btn" type="button">🎬 Audio: EN/ES</button>
@@ -603,6 +613,8 @@
         <div class="changelog-box reveal" style="margin-top:10px;" data-en="✅ Tested on: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS" data-es="✅ Probado en: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS">✅ Tested on: Ubuntu 22.04/24.04 • Windows 10/11 • Android 8–15 • iOS 16–18 • ChromeOS</div>
         <div style="text-align:center;margin-top:12px;">
           <a href="https://github.com/wisrovi/pokemon-pets-game/releases" target="_blank" rel="noopener" class="mini-link-btn" data-en="📦 View All GitHub Releases" data-es="📦 Ver Releases en GitHub">📦 View All GitHub Releases</a>
+          <a href="https://github.com/wisrovi/pokemon-pets-game#readme" target="_blank" rel="noopener" class="mini-link-btn" data-en="📖 Troubleshooting README" data-es="📖 Guía README">📖 Troubleshooting README</a>
+          <a href="https://github.com/wisrovi/pokemon-pets-game/actions" target="_blank" rel="noopener" class="mini-link-btn" data-en="✅ GitHub Actions CI" data-es="✅ Estado CI">✅ GitHub Actions CI</a>
         </div>
       </div>
     </section>
