@@ -188,7 +188,8 @@ function openPokeModal(p) {
   body.innerHTML = `
     <img src="assets/sprites/${p.s}.png" alt="${p.n}" style="width:92px;height:92px;image-rendering:pixelated;" />
     <h3 style="margin:6px 0 4px;">${ELEM_EMOJI[p.e] || "⭐"} ${p.n}</h3>
-    <p style="color:var(--muted);margin:0 0 10px;font-size:0.86rem;">${p.st ? (currentLang === "en" ? "Starter Hero (Unlocked Day 1)" : "Héroe Inicial (Desbloqueado Día 1)") : (currentLang === "en" ? "Unlockable Hero (Win Battles)" : "Héroe Desbloqueable (Ganando Partidas)")}</p>
+    <p style="color:var(--muted);margin:0 0 8px;font-size:0.86rem;">${p.st ? (currentLang === "en" ? "Starter Hero (Unlocked Day 1)" : "Héroe Inicial (Desbloqueado Día 1)") : (currentLang === "en" ? `Unlockable Hero (Win ${1 + (st.pwr % 4)} Battles)` : `Héroe Desbloqueable (Gana ${1 + (st.pwr % 4)} Partidas)`)}</p>
+    <canvas id="modalElemCanvas" width="220" height="44" style="display:block;margin:0 auto 10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);"></canvas>
     <div style="text-align:left;font-size:0.82rem;font-weight:800;margin-bottom:12px;">
       <div>❤️ HP ${st.hp} <div style="height:6px;background:var(--bg);border-radius:4px;margin:2px 0 6px;"><div style="width:${st.hp}%;height:100%;background:#22c55e;border-radius:4px;"></div></div></div>
       <div>💨 SPD ${st.spd} <div style="height:6px;background:var(--bg);border-radius:4px;margin:2px 0 6px;"><div style="width:${st.spd}%;height:100%;background:#38bdf8;border-radius:4px;"></div></div></div>
@@ -205,6 +206,21 @@ function openPokeModal(p) {
     </div>
   `;
   modal.hidden = false;
+  const mc = document.getElementById("modalElemCanvas");
+  if (mc) {
+    const mctx = mc.getContext("2d");
+    const mcol = { electric: "#facc15", fire: "#fb923c", water: "#38bdf8", grass: "#4ade80", ice: "#67e8f9", psychic: "#f472b6", dark: "#c084fc", fighting: "#60a5fa", normal: "#fde047" }[p.e] || "#facc15";
+    let mx = 24;
+    const step = () => {
+      if (modal.hidden) return;
+      mctx.clearRect(0, 0, 220, 44);
+      mx = (mx + 4.5) % 220;
+      mctx.fillStyle = mcol; mctx.beginPath(); mctx.arc(mx, 22, 8, 0, Math.PI * 2); mctx.fill();
+      mctx.fillStyle = "#fff"; mctx.beginPath(); mctx.arc(mx, 22, 3.5, 0, Math.PI * 2); mctx.fill();
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   document.getElementById("modalLinkBtn")?.addEventListener("click", async (e) => {
     try {
       await navigator.clipboard.writeText(`https://wpokemon-kids.wisrovi.dev/?hero=${encodeURIComponent(p.s)}`);
@@ -281,7 +297,9 @@ function renderPokedex() {
         ? currentLang === "en" ? "STARTER" : "INICIAL"
         : currentLang === "en" ? "UNLOCKABLE" : "DESBLOQUEABLE";
       const heart = favSpecies.has(p.s) ? " ❤️" : "";
-      return `<div class="poke-card spotlight" data-specie="${p.s}"><img loading="lazy" decoding="async" src="assets/sprites/${p.s}.png" alt="${p.n}" /><strong>${ELEM_EMOJI[p.e] || "⭐"} ${p.n}${heart}</strong><span class="poke-badge ${p.st ? "starter" : ""}">${badge}</span></div>`;
+      const st = getPokeStats(p);
+      const topTag = st.spd >= 90 ? "⚡ Fast" : st.hp >= 90 ? "🛡️ Tank" : st.pwr >= 92 ? "💥 Power" : "";
+      return `<div class="poke-card spotlight" data-specie="${p.s}"><img loading="lazy" decoding="async" src="assets/sprites/${p.s}.png" alt="${p.n}" /><strong>${ELEM_EMOJI[p.e] || "⭐"} ${p.n}${heart}</strong>${topTag ? `<div class="top-stat-tag">${topTag}</div>` : ""}<span class="poke-badge ${p.st ? "starter" : ""}">${badge}</span></div>`;
     })
     .join("");
   grid.querySelectorAll(".poke-card").forEach((card) => {
@@ -356,11 +374,21 @@ document.querySelectorAll("#setupModeTabs .tab-btn").forEach((btn) => {
 });
 
 // 3. Bilingual Video Player
+const VIDEO_DESCS = {
+  "01_controller": { en: "Tap 1 giant button on Android & summon your Pokémon straight onto the PC desktop!", es: "¡Pulsa 1 botón gigante en Android e invoca tu Pokémon directo al escritorio del PC!" },
+  "02_minicasa": { en: "Hit the living Minicasa to wake the Boss, or dig the 4 mounds for items & evolutions.", es: "Golpea la Minicasa viva para despertar al Boss o excava los 4 montículos." },
+  "03_boss_powerups": { en: "Watch the Boss dig up the 4x Giant Mushroom & 30s Power Flower mid-fight!", es: "¡Mira al Boss excavar el Hongo Gigante 4x y la Flor de Poder de 30s!" },
+  "04_showcase": { en: "Full multi-player chaos on Windows, Ubuntu, and 3-Phone Hotspot mode.", es: "Resumen completo multijugador en Windows, Ubuntu y Modo Hotspot de 3 móviles." }
+};
+
 function updateVideoPlayer() {
   const vid = document.getElementById("promoVideoPlayer");
   if (!vid) return;
-  const nextSrc = `${CDN_BASE}/download/promo_${currentVideo}_${currentLang}.mp4`;
+  const lang = currentLang === "es" ? "es" : "en";
+  const nextSrc = `${CDN_BASE}/download/promo_${currentVideo}_${lang}.mp4`;
   if (vid.src !== nextSrc) vid.src = nextSrc;
+  const vd = document.getElementById("videoDescText");
+  if (vd && VIDEO_DESCS[currentVideo]) vd.textContent = VIDEO_DESCS[currentVideo][lang];
 }
 
 document.querySelectorAll("#videoTabs .tab-btn").forEach((btn) => {
@@ -1917,7 +1945,7 @@ async function loadLeaderboard() {
     if (podium) {
       const medals = ["🥇", "🥈", "🥉"];
       podium.innerHTML = rows.slice(0, 3).map((r, idx) =>
-        `<div class="podium-slot${idx === 0 ? " gold" : ""}"><div>${medals[idx]} #${idx + 1}</div><img src="assets/sprites/${r.specie || "pikachu"}.png" alt="${r.specie}" /><div>${r.player_name}</div><small style="color:var(--gold)">⏱ ${r.time_sec}s</small></div>`
+        `<div class="podium-slot${idx === 0 ? " gold" : ""}"><div>${medals[idx]} #${idx + 1}${idx === 0 ? " • 🏅" : ""}</div><img src="assets/sprites/${r.specie || "pikachu"}.png" alt="${r.specie}" /><div>${r.player_name}</div><small style="color:var(--gold)">⏱ ${r.time_sec}s</small></div>`
       ).join("");
     }
     if (!rows.length) {
@@ -2044,8 +2072,16 @@ async function submitBossScore(playerName, specie, bossSpecie, timeSec) {
     }
   }
 
+  let disconnectArmed = false;
   connBtn.addEventListener("click", () => {
     if (ws) {
+      if (!disconnectArmed) {
+        disconnectArmed = true;
+        connBtn.textContent = currentLang === "en" ? "⚠️ Tap Again" : "⚠️ Pulsa otra vez";
+        setTimeout(() => { disconnectArmed = false; if (ws) connBtn.textContent = currentLang === "en" ? "🔌 Disconnect" : "🔌 Desconectar"; }, 2200);
+        return;
+      }
+      disconnectArmed = false;
       ws.close();
       ws = null;
       return;
@@ -2517,3 +2553,15 @@ if (savedWcSp) {
   const wcSel = document.getElementById("wcSpecie");
   if (wcSel) wcSel.value = savedWcSp;
 }
+
+// Web Controller 360° Joystick vs D-Pad Toggle
+const wcPadModeBtn = document.getElementById("wcPadModeBtn");
+const wcJoyWrap = document.getElementById("wcJoyWrap");
+const wcDpadWrap = document.getElementById("wcDpadWrap");
+wcPadModeBtn?.addEventListener("click", () => {
+  if (!wcJoyWrap || !wcDpadWrap) return;
+  const useJoy = wcJoyWrap.hidden;
+  wcJoyWrap.hidden = !useJoy;
+  wcDpadWrap.hidden = useJoy;
+  wcPadModeBtn.textContent = useJoy ? "🎮 D-Pad" : "🕹️ 360° Joy";
+});
