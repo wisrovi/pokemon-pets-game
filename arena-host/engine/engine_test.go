@@ -352,3 +352,72 @@ func TestAttackHouseDoesNotTeleportPlayers(t *testing.T) {
 		t.Fatalf("expected player NOT to teleport to center (wanted near %.1f,%.1f, got %.1f,%.1f)", targetX, targetY, p1.X, p1.Y)
 	}
 }
+
+func TestRandomBossAndEvolution(t *testing.T) {
+	eng := NewArenaEngine("EvoBossHost")
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	eng.SetMode("boss")
+	for i := 0; i < 35; i++ {
+		eng.Step(0.1)
+	}
+	b := eng.Snapshot().Boss
+	if b == nil || b.Specie == "" {
+		t.Fatal("expected random boss specie to be spawned")
+	}
+	initialSpecie := b.Specie
+	eng.mu.Lock()
+	eng.boss.aiState = "digging"
+	eng.boss.digTarget = "mushroom"
+	eng.boss.digTimer = 0.01
+	eng.mu.Unlock()
+	eng.Step(0.05)
+	after := eng.Snapshot().Boss
+	if after.Specie == initialSpecie {
+		t.Fatalf("expected boss to evolve from %s when digging mushroom, still %s", initialSpecie, after.Specie)
+	}
+}
+
+func TestBossExclusiveMoundHighHPAndUniqueSpecie(t *testing.T) {
+	eng := NewArenaEngine("BossScaleHost")
+	eng.JoinPlayer("p1", "Leo", "pikachu", "electric")
+	eng.JoinPlayer("p2", "Mia", "charmander", "fire")
+	eng.JoinPlayer("p3", "Max", "squirtle", "water")
+	eng.JoinPlayer("p4", "Eva", "bulbasaur", "grass")
+	eng.SetMode("boss")
+	for i := 0; i < 35; i++ {
+		eng.Step(0.1)
+	}
+	b := eng.Snapshot().Boss
+	if b == nil || b.MaxHP < 1800 {
+		t.Fatalf("expected tanky 4-player Boss HP >= 1800, got %+v", b)
+	}
+	for _, p := range eng.Snapshot().Players {
+		if b.Specie == p.Specie {
+			t.Fatalf("expected boss specie %s NOT to match any connected player (%s)", b.Specie, p.Specie)
+		}
+	}
+
+	// Player cannot dig boss_evo mound (m4)
+	eng.mu.Lock()
+	m4 := eng.mounds[3]
+	eng.players["p1"].x = eng.house.x + m4.offsetX
+	eng.players["p1"].y = eng.house.y + m4.offsetY
+	eng.players["p1"].digCD = 0
+	eng.mu.Unlock()
+	eng.TriggerAttack("p1")
+	if eng.Snapshot().Players[0].NearMoundKind == "boss_evo" {
+		t.Fatal("players should not see boss_evo mound as diggable")
+	}
+
+	// Boss evolves when digging m4
+	initSp := b.Specie
+	eng.mu.Lock()
+	eng.boss.aiState = "digging"
+	eng.boss.digTarget = "evolve"
+	eng.boss.digTimer = 0.01
+	eng.mu.Unlock()
+	eng.Step(0.05)
+	if eng.Snapshot().Boss.Specie == initSp {
+		t.Fatalf("expected boss to evolve from %s at boss_evo mound", initSp)
+	}
+}
