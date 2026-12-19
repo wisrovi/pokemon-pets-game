@@ -115,18 +115,59 @@ function renderEvolutionExplorer() {
 
 let pokedexSearchQuery = "";
 let hofFilterMode = "all";
+let hofTopLimit = 5;
+let favSpecies = new Set(JSON.parse(localStorage.getItem("wpk_favs") || "[]"));
+let compareList = [];
+
+function getPokeStats(p) {
+  const seed = p.s.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return {
+    hp: 70 + (seed % 30),
+    spd: 68 + ((seed * 3) % 32),
+    pwr: 72 + ((seed * 7) % 28)
+  };
+}
+
+function renderCompareBar() {
+  const bar = document.getElementById("pokeCompareBar");
+  if (!bar) return;
+  if (compareList.length === 0) { bar.hidden = true; return; }
+  bar.hidden = false;
+  if (compareList.length === 1) {
+    const a = compareList[0];
+    bar.innerHTML = `<span>⚖️ <strong>${a.n}</strong> ${currentLang === "en" ? "selected — pick 1 more Pokémon to compare!" : "elegido — ¡elige 1 más para comparar!"}</span> <button class="mini-link-btn" id="clearCmpBtn" type="button">✕</button>`;
+  } else {
+    const [a, b] = compareList;
+    const sa = getPokeStats(a), sb = getPokeStats(b);
+    bar.innerHTML = `<strong>⚖️ ${a.n} vs ${b.n}</strong> • HP: ${sa.hp} vs ${sb.hp} • SPD: ${sa.spd} vs ${sb.spd} • PWR: ${sa.pwr} vs ${sb.pwr} <button class="mini-link-btn" id="clearCmpBtn" type="button">✕</button>`;
+  }
+  document.getElementById("clearCmpBtn")?.addEventListener("click", () => { compareList = []; renderCompareBar(); });
+}
 
 function openPokeModal(p) {
   const modal = document.getElementById("pokeModal");
   const body = document.getElementById("pokeModalBody");
   if (!modal || !body) return;
-  const chain = STARTER_CHAINS[p.s] ? STARTER_CHAINS[p.s].map((s) => s.toUpperCase()).join(" → ") : p.n;
+  const st = getPokeStats(p);
+  const isFav = favSpecies.has(p.s);
+  const chainArr = STARTER_CHAINS[p.s] || [p.s];
+  const chainHtml = chainArr.map((sp) => `<span style="display:inline-flex;flex-direction:column;align-items:center;margin:0 6px;"><img src="assets/sprites/${sp}.png" alt="${sp}" style="width:42px;height:42px;image-rendering:pixelated;" /><small>${sp.toUpperCase()}</small></span>`).join(" ➜ ");
   body.innerHTML = `
-    <img src="assets/sprites/${p.s}.png" alt="${p.n}" style="width:96px;height:96px;image-rendering:pixelated;" />
-    <h3 style="margin:8px 0 4px;">${ELEM_EMOJI[p.e] || "⭐"} ${p.n}</h3>
-    <p style="color:var(--muted);margin:0 0 12px;">${p.st ? (currentLang === "en" ? "Starter Hero (Unlocked Day 1)" : "Héroe Inicial (Desbloqueado Día 1)") : (currentLang === "en" ? "Unlockable Hero (Win Battles)" : "Héroe Desbloqueable (Ganando Partidas)")}</p>
-    <div style="font-weight:800;color:var(--gold);margin-bottom:16px;">🧬 ${chain}</div>
-    <button id="modalPreviewBtn" class="btn btn-gold" type="button">${currentLang === "en" ? "🖥️ Try in Desktop Preview" : "🖥️ Probar en Vista Previa"}</button>
+    <img src="assets/sprites/${p.s}.png" alt="${p.n}" style="width:92px;height:92px;image-rendering:pixelated;" />
+    <h3 style="margin:6px 0 4px;">${ELEM_EMOJI[p.e] || "⭐"} ${p.n}</h3>
+    <p style="color:var(--muted);margin:0 0 10px;font-size:0.86rem;">${p.st ? (currentLang === "en" ? "Starter Hero (Unlocked Day 1)" : "Héroe Inicial (Desbloqueado Día 1)") : (currentLang === "en" ? "Unlockable Hero (Win Battles)" : "Héroe Desbloqueable (Ganando Partidas)")}</p>
+    <div style="text-align:left;font-size:0.82rem;font-weight:800;margin-bottom:12px;">
+      <div>❤️ HP ${st.hp} <div style="height:6px;background:var(--bg);border-radius:4px;margin:2px 0 6px;"><div style="width:${st.hp}%;height:100%;background:#22c55e;border-radius:4px;"></div></div></div>
+      <div>💨 SPD ${st.spd} <div style="height:6px;background:var(--bg);border-radius:4px;margin:2px 0 6px;"><div style="width:${st.spd}%;height:100%;background:#38bdf8;border-radius:4px;"></div></div></div>
+      <div>⚡ PWR ${st.pwr} <div style="height:6px;background:var(--bg);border-radius:4px;margin:2px 0 6px;"><div style="width:${st.pwr}%;height:100%;background:#facc15;border-radius:4px;"></div></div></div>
+    </div>
+    <div style="margin-bottom:14px;">${chainHtml}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+      <button id="modalPreviewBtn" class="btn btn-gold" type="button">${currentLang === "en" ? "🖥️ Desktop Preview" : "🖥️ Vista Previa"}</button>
+      <button id="modalWcBtn" class="btn btn-blue" type="button">${currentLang === "en" ? "📱 Web Controller" : "📱 Mando Web"}</button>
+      <button id="modalFavBtn" class="btn btn-ghost" type="button">${isFav ? "❤️ Favorited" : "🤍 Favorite"}</button>
+      <button id="modalCmpBtn" class="btn btn-ghost" type="button">⚖️ Compare</button>
+    </div>
   `;
   modal.hidden = false;
   document.getElementById("modalPreviewBtn")?.addEventListener("click", () => {
@@ -135,25 +176,56 @@ function openPokeModal(p) {
     if (sel) { sel.value = p.s; sel.dispatchEvent(new Event("change")); }
     document.getElementById("playable-arena")?.scrollIntoView({ behavior: "smooth" });
   });
+  document.getElementById("modalWcBtn")?.addEventListener("click", () => {
+    modal.hidden = true;
+    const wcSel = document.getElementById("wcSpecie");
+    if (wcSel) wcSel.value = p.s;
+    document.getElementById("web-controller")?.scrollIntoView({ behavior: "smooth" });
+  });
+  document.getElementById("modalFavBtn")?.addEventListener("click", (e) => {
+    if (favSpecies.has(p.s)) favSpecies.delete(p.s); else favSpecies.add(p.s);
+    localStorage.setItem("wpk_favs", JSON.stringify([...favSpecies]));
+    e.target.textContent = favSpecies.has(p.s) ? "❤️ Favorited" : "🤍 Favorite";
+    renderPokedex();
+  });
+  document.getElementById("modalCmpBtn")?.addEventListener("click", () => {
+    compareList = [...compareList.filter((x) => x.s !== p.s), p].slice(-2);
+    renderCompareBar();
+    modal.hidden = true;
+  });
 }
 
 function renderPokedex() {
   const grid = document.getElementById("pokedexGrid");
+  const cntEl = document.getElementById("pokedexCount");
   if (!grid) return;
   const q = pokedexSearchQuery.trim().toLowerCase();
   const list = POKEDEX_24.filter((p) => {
     if (q && !p.n.toLowerCase().includes(q)) return false;
     if (currentElemFilter === "all") return true;
+    if (currentElemFilter === "fav") return favSpecies.has(p.s);
     if (currentElemFilter === "starters") return p.st;
     if (currentElemFilter === "unlockables") return !p.st;
     return p.e === currentElemFilter;
   });
+  if (cntEl) cntEl.textContent = `${list.length}/${POKEDEX_24.length}`;
+  if (!list.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;"><p style="color:var(--muted);">${currentLang === "en" ? "No Pokémon matched your search." : "Ningún Pokémon coincide con la búsqueda."}</p><button id="clearPokeSearchBtn" class="btn btn-ghost" type="button">${currentLang === "en" ? "Clear Search" : "Limpiar Búsqueda"}</button></div>`;
+    document.getElementById("clearPokeSearchBtn")?.addEventListener("click", () => {
+      pokedexSearchQuery = "";
+      const inp = document.getElementById("pokedexSearch"); if (inp) inp.value = "";
+      currentElemFilter = "all";
+      renderPokedex();
+    });
+    return;
+  }
   grid.innerHTML = list
     .map((p) => {
       const badge = p.st
         ? currentLang === "en" ? "STARTER" : "INICIAL"
         : currentLang === "en" ? "UNLOCKABLE" : "DESBLOQUEABLE";
-      return `<div class="poke-card spotlight" data-specie="${p.s}"><img loading="lazy" decoding="async" src="assets/sprites/${p.s}.png" alt="${p.n}" /><strong>${ELEM_EMOJI[p.e] || "⭐"} ${p.n}</strong><span class="poke-badge ${p.st ? "starter" : ""}">${badge}</span></div>`;
+      const heart = favSpecies.has(p.s) ? " ❤️" : "";
+      return `<div class="poke-card spotlight" data-specie="${p.s}"><img loading="lazy" decoding="async" src="assets/sprites/${p.s}.png" alt="${p.n}" /><strong>${ELEM_EMOJI[p.e] || "⭐"} ${p.n}${heart}</strong><span class="poke-badge ${p.st ? "starter" : ""}">${badge}</span></div>`;
     })
     .join("");
   grid.querySelectorAll(".poke-card").forEach((card) => {
@@ -1569,7 +1641,16 @@ async function loadStatsAndVersion() {
           if (el && info.sizeMb) el.textContent = `${info.sizeMb} MB`;
         }
       }
+      const chBox = document.getElementById("changelogBox");
+      if (chBox) {
+        chBox.innerHTML = `<strong>📦 v${data.version}</strong> (${data.updatedAt}) — ` +
+          (currentLang === "en"
+            ? "Transparent 60 FPS Overlay • 76px Heroes & 4x Giant Evolving Boss • 3-Phone Hotspot Mode • Web Controller (:47851)"
+            : "Overlay Transparente 60 FPS • Héroes 76px y Boss 4x Evolucionable • Modo Hotspot 3 Móviles • Mando Web (:47851)");
+      }
     }
+    const cdnPill = document.getElementById("cdnStatusPill");
+    if (cdnPill) cdnPill.textContent = vRes.ok ? "🟢 CDN Online" : "🟡 CDN Standby";
     if (sRes.ok) {
       const st = await sRes.json();
       const dlEl = document.getElementById("downloadCountBadge");
@@ -1633,28 +1714,41 @@ const savedTheme = localStorage.getItem("wpk_theme");
 if (savedTheme === "light" || savedTheme === "dark") applyTheme(savedTheme);
 
 const contactForm = document.getElementById("contactForm");
-if (contactForm) {
-  contactForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const name = document.getElementById("cName")?.value?.trim() || "";
-    const subject = document.getElementById("cSubject")?.value?.trim() || "wPokemon Kids Arena";
-    const message = document.getElementById("cMessage")?.value?.trim() || "";
-    const fb = document.getElementById("contactFeedback");
-    try {
-      const res = await fetch(`${CDN_BASE}/contact`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, subject, message })
-      });
-      if (res.ok) {
-        if (fb) fb.textContent = currentLang === "en" ? "✅ Message sent! Thank you." : "✅ ¡Mensaje enviado! Gracias.";
-        contactForm.reset();
-        return;
+  if (contactForm) {
+    const msgInput = document.getElementById("cMessage");
+    const cntEl = document.getElementById("cMsgCount");
+    msgInput?.addEventListener("input", () => {
+      if (cntEl) cntEl.textContent = `${msgInput.value.length} / 600`;
+    });
+    contactForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("contactSubmitBtn");
+      const name = document.getElementById("cName")?.value?.trim() || "";
+      const subject = document.getElementById("cSubject")?.value?.trim() || "wPokemon Kids Arena";
+      const message = msgInput?.value?.trim() || "";
+      const fb = document.getElementById("contactFeedback");
+      if (btn) { btn.disabled = true; btn.textContent = currentLang === "en" ? "⏳ Sending..." : "⏳ Enviando..."; }
+      try {
+        const res = await fetch(`${CDN_BASE}/contact`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, subject, message })
+        });
+        if (res.ok) {
+          if (fb) fb.textContent = currentLang === "en" ? "✅ Message sent! Thank you." : "✅ ¡Mensaje enviado! Gracias.";
+          contactForm.reset();
+          if (cntEl) cntEl.textContent = "0 / 600";
+          if (btn) { btn.disabled = false; btn.textContent = currentLang === "en" ? "🚀 Send Message Now" : "🚀 Enviar Mensaje Ahora"; }
+          return;
+        }
+      } catch {}
+      if (btn) { btn.disabled = false; btn.textContent = currentLang === "en" ? "🚀 Send Message Now" : "🚀 Enviar Mensaje Ahora"; }
+      if (!navigator.onLine && fb) {
+        fb.textContent = currentLang === "en" ? "⚠️ Offline mode — opening email fallback." : "⚠️ Sin conexión — abriendo correo alternativo.";
       }
-    } catch {}
-    window.location.href = `mailto:wpokemon-kids@wisrovi.dev?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`From: ${name}\n\n${message}`)}`;
-  });
-}
+      window.location.href = `mailto:wpokemon-kids@wisrovi.dev?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`From: ${name}\n\n${message}`)}`;
+    });
+  }
 
 const copyEmailBtn = document.getElementById("copyEmailBtn");
 if (copyEmailBtn) {
@@ -1728,7 +1822,14 @@ async function loadLeaderboard() {
       return;
     }
     const myName = (localStorage.getItem("wpk_trainer_name") || "").trim().toLowerCase();
-    box.innerHTML = rows
+    const myBest = myName ? rows.find((r) => String(r.player_name || "").trim().toLowerCase() === myName) : null;
+    const pBadge = document.getElementById("hofPersonalBadge");
+    if (pBadge) {
+      pBadge.textContent = myBest
+        ? (currentLang === "en" ? `Your Best: ⏱ ${myBest.time_sec}s (${myBest.specie.toUpperCase()})` : `Tu Mejor Marca: ⏱ ${myBest.time_sec}s (${myBest.specie.toUpperCase()})`)
+        : "";
+    }
+    box.innerHTML = rows.slice(0, hofTopLimit)
       .map((r, i) => {
         const isMe = myName && String(r.player_name || "").trim().toLowerCase() === myName;
         return `<div class="hof-row${isMe ? " hof-me" : ""}"><span>#${i + 1} ${r.player_name} (${r.specie.toUpperCase()} vs ${r.boss_specie.toUpperCase()})</span><span>⏱ ${r.time_sec}s</span></div>`;
@@ -1748,6 +1849,21 @@ document.getElementById("hofTodayBtn")?.addEventListener("click", (e) => {
   e.target.classList.add("active");
   document.getElementById("hofAllBtn")?.classList.remove("active");
   loadLeaderboard();
+});
+document.getElementById("hofTop10Btn")?.addEventListener("click", (e) => {
+  hofTopLimit = hofTopLimit === 5 ? 10 : 5;
+  e.target.classList.toggle("active", hofTopLimit === 10);
+  loadLeaderboard();
+});
+document.getElementById("copyShareCardBtn")?.addEventListener("click", async (e) => {
+  const name = (localStorage.getItem("wpk_trainer_name") || "Hero").trim();
+  const txt = `🏆 wPokemon Kids Arena — Trainer ${name}!\n🖥️ Play on Windows/Ubuntu + 📱 Summon from Phone:\nhttps://wpokemon-kids.wisrovi.dev`;
+  try {
+    await navigator.clipboard.writeText(txt);
+    const prev = e.target.textContent;
+    e.target.textContent = currentLang === "en" ? "✅ Card Copied!" : "✅ ¡Tarjeta Copiada!";
+    setTimeout(() => (e.target.textContent = prev), 1600);
+  } catch {}
 });
 document.getElementById("copySiteLinkBtn")?.addEventListener("click", async (e) => {
   try {
@@ -1901,19 +2017,138 @@ document.querySelectorAll("#mainNav a").forEach((a) => {
   a.addEventListener("click", () => document.getElementById("mainNav")?.classList.remove("open"));
 });
 
-document.querySelectorAll(".lightbox-img").forEach((img) => {
-  img.addEventListener("click", () => {
-    const lb = document.getElementById("lightboxModal");
-    const lbImg = document.getElementById("lightboxImg");
-    if (lb && lbImg) { lbImg.src = img.src; lb.hidden = false; }
+let lbItems = [];
+let lbIdx = 0;
+const lbModal = document.getElementById("lightboxModal");
+const lbImgEl = document.getElementById("lightboxImg");
+const lbCapEl = document.getElementById("lightboxCaption");
+function showLightboxAt(i) {
+  if (!lbItems.length || !lbModal || !lbImgEl) return;
+  lbIdx = (i + lbItems.length) % lbItems.length;
+  lbImgEl.src = lbItems[lbIdx].src;
+  if (lbCapEl) lbCapEl.textContent = `${lbIdx + 1}/${lbItems.length} — ${lbItems[lbIdx].alt || ""}`;
+  lbModal.hidden = false;
+}
+document.querySelectorAll(".lightbox-img").forEach((img, idx) => {
+  lbItems.push({ src: img.src, alt: img.alt });
+  img.addEventListener("click", () => showLightboxAt(idx));
+});
+document.getElementById("lbPrev")?.addEventListener("click", () => showLightboxAt(lbIdx - 1));
+document.getElementById("lbNext")?.addEventListener("click", () => showLightboxAt(lbIdx + 1));
+document.getElementById("lightboxClose")?.addEventListener("click", () => { if (lbModal) lbModal.hidden = true; });
+lbModal?.addEventListener("click", (e) => { if (e.target.id === "lightboxModal") lbModal.hidden = true; });
+
+// Scroll Progress, ScrollSpy, Back-to-Top, Challenge Banner, Device Mixer, Hero Summon, Shortcuts
+window.addEventListener("scroll", () => {
+  const docH = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = docH > 0 ? Math.min(100, (window.scrollY / docH) * 100) : 0;
+  const bar = document.getElementById("scrollProgress");
+  if (bar) bar.style.width = `${pct}%`;
+  const btt = document.getElementById("backToTop");
+  if (btt) btt.hidden = window.scrollY < 500;
+  document.querySelectorAll("#mainNav a[href^='#']").forEach((a) => {
+    const sec = document.querySelector(a.getAttribute("href"));
+    if (!sec) return;
+    const r = sec.getBoundingClientRect();
+    a.classList.toggle("active-sec", r.top <= 140 && r.bottom >= 140);
   });
 });
-document.getElementById("lightboxClose")?.addEventListener("click", () => {
-  const lb = document.getElementById("lightboxModal"); if (lb) lb.hidden = true;
-});
-document.getElementById("lightboxModal")?.addEventListener("click", (e) => {
-  if (e.target.id === "lightboxModal") e.target.hidden = true;
-});
+document.getElementById("backToTop")?.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
+(function initExtraUI() {
+  const qs = new URLSearchParams(window.location.search);
+  const chal = qs.get("challenge");
+  const chBanner = document.getElementById("challengeBanner");
+  if (chal && chBanner) {
+    chBanner.hidden = false;
+    chBanner.textContent = `🏆 Challenge active: ${chal} — Beat this record in the Desktop Preview below!`;
+  }
+  const cap = document.getElementById("heroSummonCapsule");
+  const emojis = ["⚡", "🔥", "💧", "🌿", "⭐", "🥊"];
+  let ci = 0;
+  cap?.addEventListener("click", () => {
+    ci = (ci + 1) % emojis.length;
+    cap.textContent = `📱 ➔ ${emojis[ci]} ➔ 🖥️`;
+    playSfx("dig");
+  });
+  // Populate 24 heroes in Web Controller & bind Kid Mode + Dig + WakeLock
+  const wcSel = document.getElementById("wcSpecie");
+  if (wcSel) wcSel.innerHTML = POKEDEX_24.map((p) => `<option value="${p.s}">${ELEM_EMOJI[p.e] || "⭐"} ${p.n}</option>`).join("");
+  document.getElementById("wcKidModeBtn")?.addEventListener("click", () => {
+    document.querySelector(".wc-card")?.classList.toggle("kid-mode");
+  });
+  document.getElementById("wcDigBtn")?.addEventListener("click", () => {
+    navigator.vibrate?.(25);
+    document.getElementById("wcAttackBtn")?.click();
+  });
+  document.getElementById("wcIp")?.addEventListener("input", (e) => {
+    const qrImg = document.getElementById("wcQrImg");
+    const ipVal = e.target.value.trim();
+    if (qrImg) {
+      const targetUrl = `https://wpokemon-kids.wisrovi.dev/?ip=${encodeURIComponent(ipVal)}#web-controller`;
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=132x132&data=${encodeURIComponent(targetUrl)}`;
+    }
+  });
+  // Device Mixer + OS card priority
+  const mixHints = {
+    "win-and": { en: "Step 1: Run .EXE on Windows • Step 2: Install APK on Android phones • Step 3: Tap giant button!", es: "Paso 1: Abre el .EXE en Windows • Paso 2: Instala APK en móviles Android • Paso 3: ¡Pulsa el botón!" },
+    "lin-ios": { en: "Step 1: Run curl | bash on Ubuntu • Step 2: Open Web Controller in Safari/iPad • Step 3: Connect!", es: "Paso 1: Ejecuta curl | bash en Ubuntu • Paso 2: Abre Mando Web en iPhone/iPad • Paso 3: ¡Conectar!" },
+    "travel3": { en: "Step 1: Turn on Hotspot on Phone #3 • Step 2: Tap 'Use as Arena' • Step 3: Kids connect & play!", es: "Paso 1: Activa Hotspot en Móvil #3 • Paso 2: Pulsa 'Usar como Arena' • Paso 3: ¡Niños conectan y juegan!" }
+  };
+  function setMix(key) {
+    const h = document.getElementById("deviceMixerHint");
+    if (h && mixHints[key]) h.textContent = mixHints[key][currentLang];
+  }
+  setMix("win-and");
+  document.querySelectorAll("#deviceMixer .tab-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#deviceMixer .tab-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      setMix(b.getAttribute("data-mix") || "win-and");
+    });
+  });
+  const grid = document.querySelector(".install-grid");
+  const recCard = grid?.querySelector(`[data-os="${detectOS()}"]`);
+  if (grid && recCard) grid.prepend(recCard);
+
+  document.getElementById("copyApkBtn")?.addEventListener("click", async (e) => {
+    try {
+      await navigator.clipboard.writeText(`${CDN_BASE}/download/wpokemon-kids-controller.apk`);
+      const prev = e.target.textContent;
+      e.target.textContent = "✅ APK Link Copied!";
+      setTimeout(() => (e.target.textContent = prev), 1600);
+    } catch {}
+  });
+
+  // Video Auto-Next
+  const vid = document.getElementById("promoVideoPlayer");
+  vid?.addEventListener("ended", () => {
+    if (!document.getElementById("videoAutoNext")?.checked) return;
+    const tabs = [...document.querySelectorAll("#videoTabs .tab-btn")];
+    const idx = tabs.findIndex((t) => t.classList.contains("active"));
+    const next = tabs[(idx + 1) % tabs.length];
+    next?.click();
+    vid.play?.().catch(() => {});
+  });
+
+  // Global keyboard shortcuts: / -> search Pokedex, Esc -> close modals
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+      e.preventDefault();
+      const s = document.getElementById("pokedexSearch");
+      s?.scrollIntoView({ behavior: "smooth", block: "center" });
+      s?.focus();
+    }
+    if (e.key === "Escape") {
+      const pm = document.getElementById("pokeModal"); if (pm) pm.hidden = true;
+      if (lbModal) lbModal.hidden = true;
+    }
+    if (lbModal && !lbModal.hidden) {
+      if (e.key === "ArrowLeft") showLightboxAt(lbIdx - 1);
+      if (e.key === "ArrowRight") showLightboxAt(lbIdx + 1);
+    }
+  });
+})();
 
 document.getElementById("suggestPokeBtn")?.addEventListener("click", () => {
   const subj = document.getElementById("cSubject");
