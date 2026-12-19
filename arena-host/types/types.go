@@ -11,7 +11,7 @@ const (
 
 // ClientMessage is sent from an Android controller or Overlay to the Arena Host over WebSocket.
 type ClientMessage struct {
-	Type       string  `json:"type"` // JOIN_ARENA, INPUT_MOVE, INPUT_ATTACK, INPUT_ULTIMATE, LEAVE_ARENA, BOSS_CLICK, PING
+	Type       string  `json:"type"` // JOIN_ARENA, INPUT_MOVE, INPUT_ATTACK, INPUT_ULTIMATE, LEAVE_ARENA, BOSS_CLICK, HOUSE_CLICK, HOUSE_MOVE, MOUND_MOVE, PING
 	ClientType string  `json:"clientType,omitempty"`
 	PlayerID   string  `json:"playerId"`
 	PlayerName string  `json:"playerName,omitempty"`
@@ -107,7 +107,8 @@ type MoundView struct {
 	ID      string  `json:"id"`
 	X       float64 `json:"x"`
 	Y       float64 `json:"y"`
-	Shiny   bool    `json:"shiny"`
+	Kind    string  `json:"kind"` // green (heal), brown (normal/fury), red (special/evolution)
+	Empty   bool    `json:"empty"`
 	Digging bool    `json:"digging"`
 }
 
