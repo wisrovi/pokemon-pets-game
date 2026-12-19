@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://wpokemon-kids.wisrovi.dev/sitemap.xml
