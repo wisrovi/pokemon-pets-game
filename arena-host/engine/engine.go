@@ -27,7 +27,15 @@ const (
 	wallContactDamage  = 8
 	bossRadius         = 54.0
 	bossClickCD        = 1.1
+	houseRadius        = 52.0
 )
+
+type houseState struct {
+	x          float64
+	y          float64
+	sleeping   bool
+	shakeTimer float64
+}
 
 type bossFighter struct {
 	id            string
@@ -106,6 +114,7 @@ type ArenaEngine struct {
 	mu           sync.Mutex
 	hostName     string
 	mode         string // pvp, boss
+	house        houseState
 	boss         *bossFighter
 	players      map[string]*fighter
 	playerOrder  []string
@@ -133,9 +142,14 @@ func NewArenaEngine(hostName string) *ArenaEngine {
 	return &ArenaEngine{
 		hostName: hostName,
 		mode:     "pvp",
-		players:  make(map[string]*fighter),
-		phase:    "warm_up",
-		rng:      rand.New(rand.NewSource(42)),
+		house: houseState{
+			x:        types.ArenaWidth - 88,
+			y:        types.ArenaHeight - 82,
+			sleeping: true,
+		},
+		players: make(map[string]*fighter),
+		phase:   "warm_up",
+		rng:     rand.New(rand.NewSource(42)),
 	}
 }
 
@@ -150,6 +164,7 @@ func (e *ArenaEngine) SetMode(mode string) string {
 	e.projectiles = nil
 	e.pickups = nil
 	if m == "boss" {
+		e.house.sleeping = false
 		e.spawnBossLocked()
 		if len(e.players) >= 1 {
 			e.startCountdownLocked()
@@ -157,6 +172,7 @@ func (e *ArenaEngine) SetMode(mode string) string {
 			e.phase = "warm_up"
 		}
 	} else {
+		e.house.sleeping = true
 		e.boss = nil
 		if len(e.players) >= 2 {
 			e.startCountdownLocked()
@@ -395,7 +411,13 @@ func (e *ArenaEngine) LeavePlayer(id string) {
 	if e.mode == "boss" {
 		minToStay = 1
 	}
-	if len(e.players) < minToStay && (e.phase == "countdown" || e.phase == "fighting") {
+	if len(e.players) == 0 {
+		e.phase = "warm_up"
+		e.phaseTimer = 0
+		e.mode = "pvp"
+		e.boss = nil
+		e.house.sleeping = true
+	} else if len(e.players) < minToStay && (e.phase == "countdown" || e.phase == "fighting") {
 		e.phase = "warm_up"
 		e.phaseTimer = 0
 	}
@@ -612,6 +634,9 @@ func (e *ArenaEngine) Step(dt float64) {
 			e.screenShake = 0
 		}
 	}
+	if e.house.shakeTimer > 0 {
+		e.house.shakeTimer -= dt
+	}
 
 	switch e.phase {
 	case "warm_up":
@@ -646,6 +671,9 @@ func (e *ArenaEngine) Step(dt float64) {
 				e.startCountdownLocked()
 			} else {
 				e.phase = "warm_up"
+				e.mode = "pvp"
+				e.boss = nil
+				e.house.sleeping = true
 				for _, f := range e.players {
 					f.state = "idle"
 					f.hp = f.maxHP
@@ -932,8 +960,26 @@ func (e *ArenaEngine) stepProjectilesLocked(dt float64) {
 		}
 
 		hit := false
+		// Hitting the corner Minicasa while the Boss is sleeping wakes the Boss up!
+		if e.mode == "pvp" && e.house.sleeping && p.ownerID != "boss_1" {
+			if math.Hypot(e.house.x-p.x, e.house.y-p.y) <= houseRadius+p.radius {
+				hit = true
+				e.house.sleeping = false
+				e.house.shakeTimer = 0.6
+				e.mode = "boss"
+				e.spawnBossLocked()
+				e.boss.x = e.house.x - 70
+				e.boss.y = e.house.y - 40
+				e.boss.vz = 340
+				e.boss.actionText = "WHO WOKE ME UP?!"
+				e.boss.actionTimer = 2.2
+				e.screenShake = 0.4
+				e.emit("ultimate", "WHO WOKE ME UP?!", "dragon", e.house.x, e.house.y-50, 0)
+			}
+		}
+
 		// In boss mode, player projectiles hit the Boss (co-op friendly fire off)
-		if e.mode == "boss" && e.boss != nil && e.boss.hp > 0 && p.ownerID != e.boss.id {
+		if !hit && e.mode == "boss" && e.boss != nil && e.boss.hp > 0 && p.ownerID != e.boss.id {
 			if math.Hypot(e.boss.x-p.x, e.boss.y-p.y) <= bossRadius+p.radius {
 				hit = true
 				e.boss.hp = max(0, e.boss.hp-p.damage)
@@ -1237,6 +1283,13 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		}
 	}
 
+	houseView := &types.HouseView{
+		X:        e.house.x,
+		Y:        e.house.y,
+		Sleeping: e.house.sleeping,
+		Shaking:  e.house.shakeTimer > 0,
+	}
+
 	return types.ArenaSnapshot{
 		Type:         "ARENA_STATE",
 		HostName:     e.hostName,
@@ -1249,6 +1302,7 @@ func (e *ArenaEngine) Snapshot() types.ArenaSnapshot {
 		WinnerSpecie: e.winnerSpecie,
 		ScreenShake:  e.screenShake,
 		MagnetActive: magnetActive,
+		House:        houseView,
 		Boss:         bossView,
 		Players:      players,
 		Projectiles:  projs,
