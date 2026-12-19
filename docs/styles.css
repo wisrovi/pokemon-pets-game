@@ -330,10 +330,10 @@ a { color: inherit; text-decoration: none; }
 }
 
 .mini-toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 12px; max-width: 920px; margin: 0 auto 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; max-width: 920px; margin: 0 auto 16px;
 }
-.mini-heroes, .mini-toggles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mini-heroes, .mini-toggles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; }
 .mini-trainer-input {
   background: var(--surface); color: var(--text); border: 1.5px solid var(--border);
   border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.85rem; width: 128px; outline: none;
@@ -614,7 +614,15 @@ section[id] { scroll-margin-top: 76px; }
   background: var(--gold); color: #0f172a; padding: 8px 14px; border-radius: 10px; font-weight: 900;
 }
 .skip-link:focus { left: 12px; }
-.install-card, .setup-node, .faq-item { transition: transform 0.18s ease, border-color 0.18s ease; }
+.install-card .help-details { margin-top: auto; }
+::selection { background: var(--gold); color: #0f172a; }
+:root[data-theme="light"] .mini-arena-wrap,
+:root[data-theme="light"] .wc-card,
+:root[data-theme="light"] .hof-card,
+:root[data-theme="light"] .install-card,
+:root[data-theme="light"] .modal-card {
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+}
 .install-card:hover, .setup-node:hover { transform: translateY(-3px); }
 .print-only-flyer { display: none; text-align: center; padding: 20px; border: 2px dashed #000; margin-bottom: 20px; }
 .video-desc-text { margin-top: 8px; font-size: 0.86rem; color: var(--muted); text-align: center; }
@@ -629,16 +637,22 @@ section[id] { scroll-margin-top: 76px; }
   #bgParticles, .float-slow, .pulse-pill, .summon-capsule { animation: none !important; display: none; }
 }
 
-@media (max-width: 960px) {
-  .hero-grid, .app-grid, .mounds-grid, .dual-gifs, .steps-grid, .install-grid, .contact-row, .steps-wizard, .hof-podium, .setup-diagram, .usecases-grid {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 1180px) {
   .nav { display: none; }
   .nav.open {
     display: flex; flex-direction: column; position: absolute; top: 68px; left: 0; right: 0;
     background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px; gap: 12px; z-index: 50;
   }
   .nav-burger { display: inline-flex; }
+}
+
+@media (max-width: 960px) {
+  .hero-grid, .app-grid, .mounds-grid, .dual-gifs, .steps-grid, .install-grid, .contact-row, .steps-wizard, .hof-podium, .setup-diagram, .usecases-grid {
+    grid-template-columns: 1fr;
+  }
+  .hero-copy { text-align: center; }
+  .hero-badges-row, .hero-actions, .hero-mode-pick, .stats-row, .footer-inner { justify-content: center; text-align: center; }
+  .cmd-box code { white-space: normal; word-break: break-all; }
   .mobile-fab { display: inline-flex; }
   .floating-chip { display: none; }
 }
