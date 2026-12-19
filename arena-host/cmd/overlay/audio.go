@@ -71,3 +71,23 @@ func (s *soundFX) playDodge() {
 func (s *soundFX) playWin() {
 	s.playSweep(523, 784, 0.22, 0.18)
 }
+
+func (s *soundFX) playUltimate() {
+	s.playSweep(280, 920, 0.24, 0.20)
+}
+
+func (s *soundFX) playPickup() {
+	s.playSweep(580, 880, 0.10, 0.14)
+}
+
+func (s *soundFX) playCountdown() {
+	s.playSweep(440, 440, 0.08, 0.13)
+}
+
+func (s *soundFX) playStart() {
+	s.playSweep(523, 1046, 0.20, 0.18)
+}
+
+func (s *soundFX) playKO() {
+	s.playSweep(360, 90, 0.26, 0.20)
+}
