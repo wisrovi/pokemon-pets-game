@@ -390,16 +390,21 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		shakeY = (rand.Float64() - 0.5) * 18 * snap.ScreenShake * 3
 	}
 
-	// 1. Virtual Arena Walls (glowing border)
-	m := float32(types.WallMargin * sx)
-	my := float32(types.WallMargin * sy)
-	wallCol := color.RGBA{56, 189, 248, 120}
-	wallWidth := float32(2.5)
+	// 1. Full-screen arena (no static cyan box; only brief red edge pulse on wall hit)
 	if wallFlash > 0 {
-		wallCol = color.RGBA{239, 68, 68, 220}
-		wallWidth = 5.0
+		m := float32(4)
+		vector.StrokeRect(screen, m+float32(shakeX), m+float32(shakeY), float32(g.screenW)-2*m, float32(g.screenH)-2*m, 4.0, color.RGBA{239, 68, 68, 190}, true)
 	}
-	vector.StrokeRect(screen, m+float32(shakeX), my+float32(shakeY), float32(g.screenW)-2*m, float32(g.screenH)-2*my, wallWidth, wallCol, true)
+
+	// 1b. Corner Minicasa (Boss sleeps inside until combat noise wakes it!)
+	if snap.House != nil {
+		hx, hy := g.toScreen(snap.House.X, snap.House.Y, sx, sy, shakeX, shakeY)
+		drawMinicasa(screen, hx, hy, snap.House.Sleeping, snap.House.Shaking, g.elapsed)
+		if snap.House.Sleeping {
+			bobZ := float32(math.Sin(g.elapsed*3) * 5)
+			g.drawCenteredText(screen, "Zzz", hx+22, hy-48+bobZ, color.RGBA{250, 204, 21, 235})
+		}
+	}
 
 	// 2. Center Gravity Magnet indicator
 	cx, cy := g.toScreen(types.ArenaWidth/2, types.ArenaHeight/2, sx, sy, shakeX, shakeY)
@@ -409,26 +414,11 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		vector.StrokeCircle(screen, cx, cy, pulse*1.7, 1.5, color.RGBA{192, 132, 252, 120}, true)
 	}
 
-	// 3. Pickups
+	// 3. Pickups (Berry, Fury Bolt, Shield Star)
 	for _, pk := range snap.Pickups {
 		px, py := g.toScreen(pk.X, pk.Y, sx, sy, shakeX, shakeY)
 		bob := float32(math.Sin(g.elapsed*5+pk.X) * 5)
-		var col color.RGBA
-		var label string
-		switch pk.Kind {
-		case "berry":
-			col = color.RGBA{46, 204, 113, 240}
-			label = "+HP"
-		case "rage_orb":
-			col = color.RGBA{250, 204, 21, 240}
-			label = "+FURY"
-		default:
-			col = color.RGBA{56, 189, 248, 240}
-			label = "SHIELD"
-		}
-		vector.DrawFilledCircle(screen, px, py+bob, 16, col, true)
-		vector.StrokeCircle(screen, px, py+bob, 19, 2, color.RGBA{255, 255, 255, 220}, true)
-		g.drawCenteredText(screen, label, px, py+bob-28, color.RGBA{255, 255, 255, 240})
+		drawPickupItem(screen, pk.Kind, px, py+bob, g.elapsed)
 	}
 
 	// 4. Anime-Style Elemental Projectiles & Ultimates
@@ -597,11 +587,13 @@ func (g *OverlayGame) Draw(screen *ebiten.Image) {
 		vector.DrawFilledRect(screen, px, py, 7, 7, c.col, true)
 	}
 
-	// 7. Top Center Match Banner
+	// 7. Top Center Match Banner (only shown when players are active, so desktop stays clean!)
 	banner := ""
 	switch snap.Phase {
 	case "warm_up":
-		banner = fmt.Sprintf("KIDS ARENA • %d READY (Waiting for 2+)", len(snap.Players))
+		if len(snap.Players) > 0 {
+			banner = fmt.Sprintf("KIDS ARENA • %d READY (Waiting for 2+)", len(snap.Players))
+		}
 	case "countdown":
 		banner = fmt.Sprintf("GET READY! %d", snap.CountdownSec)
 	case "fighting":
