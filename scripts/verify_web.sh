@@ -42,10 +42,10 @@ sleep 0.6
 
 DOM_COUNT=$(google-chrome --headless --disable-gpu --no-sandbox --enable-logging=stderr --v=0 \
   --virtual-time-budget=2500 --dump-dom "http://127.0.0.1:18933/" 2>/tmp/verify_chrome.log \
-  | grep -cE "scrollProgress|pokedexSort|randomTeamBtn|privacyModal|offlineBanner|wcPingBtn|heroTrailerBtn|mobileBottomBar|partyToggle|copySudoBtn|wcRingColor|vidLangBtn")
+  | grep -cE "scrollProgress|pokedexSort|randomTeamBtn|privacyModal|offlineBanner|wcPingBtn|heroTrailerBtn|mobileBottomBar|partyToggle|copySudoBtn|wcRingColor|vidLangBtn|skip-link|wcJoyWrap")
 
-if [ "$DOM_COUNT" -lt 12 ]; then
-  echo "DOM check failed: expected >=12 matches, got $DOM_COUNT"
+if [ "$DOM_COUNT" -lt 14 ]; then
+  echo "DOM check failed: expected >=14 matches, got $DOM_COUNT"
   exit 1
 fi
 
