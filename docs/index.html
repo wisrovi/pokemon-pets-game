@@ -86,12 +86,12 @@
       </div>
     </section>
 
-    <!-- 1. PLAYABLE HTML5 MINI-ARENA v2 -->
+    <!-- 1. PLAYABLE HTML5 MINI-ARENA -->
     <section id="playable-arena" class="section section-alt">
       <div class="container">
-        <h2 class="section-title reveal" data-en="🎮 Playable Mini-Arena v2 (Bot AI + Retro SFX)" data-es="🎮 Mini-Arena Jugable v2 (Bot IA + Sonido Arcade)">🎮 Playable Mini-Arena v2 (Bot AI + Retro SFX)</h2>
-        <p class="section-sub reveal" data-en="Pick your hero, toggle PvP vs Bot AI or Boss Raid, and enable Web Audio SFX! Move with WASD / Arrows or the pad below." data-es="Elige tu héroe, cambia entre PvP vs Bot o Boss Raid y activa el sonido arcade. Muévete con WASD / Flechas o el mando.">
-          Pick your hero, toggle PvP vs Bot AI or Boss Raid, and enable Web Audio SFX! Move with WASD / Arrows or the pad below.
+        <h2 class="section-title reveal" data-en="🎮 Playable Mini-Arena (Boss Raid, Allies & 2P)" data-es="🎮 Mini-Arena Jugable (Boss Raid, Aliados y 2P)">🎮 Playable Mini-Arena (Boss Raid, Allies & 2P)</h2>
+        <p class="section-sub reveal" data-en="Pick your hero, dig the Red Mound to evolve, hit or click the Minicasa to wake the Boss, and play solo or 2-player!" data-es="Elige tu héroe, excava el Montículo Rojo para evolucionar, golpea o pulsa la Minicasa para despertar al Boss, ¡y juega solo o a 2 jugadores!">
+          Pick your hero, dig the Red Mound to evolve, hit or click the Minicasa to wake the Boss, and play solo or 2-player!
         </p>
 
         <div class="mini-toolbar reveal">
@@ -104,6 +104,7 @@
             <button class="tab-btn" data-hero="riolu" type="button">🥊 Riolu</button>
           </div>
           <div class="mini-toggles">
+            <input id="miniTrainerName" class="mini-trainer-input" type="text" maxlength="16" placeholder="Trainer Name" aria-label="Trainer Name" />
             <button id="miniAddAllyBtn" class="lang-btn" type="button" data-en="➕ Add Ally" data-es="➕ Añadir Aliado">➕ Add Ally</button>
             <button id="miniBossBtn" class="lang-btn" type="button" data-en="👹 Wake Boss" data-es="👹 Invocar Boss">👹 Wake Boss</button>
             <button id="mini2PBtn" class="lang-btn" type="button">👥 2P: OFF</button>
@@ -123,10 +124,11 @@
                 <button class="pad-btn" data-dir="right" type="button">➡️</button>
               </div>
             </div>
-            <div class="mini-status" id="miniStatus" data-en="Tip: Walk to the Red Mound & press Dig, or shoot the Minicasa!" data-es="Tip: ¡Ve al Montículo Rojo y pulsa Excavar, o dispara a la Minicasa!">Tip: Walk to the Red Mound & press Dig, or shoot the Minicasa!</div>
+            <div class="mini-status" id="miniStatus" data-en="Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!" data-es="Tip: ¡Ve al Montículo Rojo y Excava, o dispara a la Minicasa!">Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!</div>
             <div class="mini-action-btns">
-              <button id="miniAttackBtn" class="btn btn-red" type="button">⚔️ Attack / ⛏ Dig</button>
+              <button id="miniAttackBtn" class="btn btn-red" type="button">⚔️ Attack</button>
               <button id="miniSuperBtn" class="btn btn-gold" type="button" disabled>⚡ SUPER!</button>
+              <button id="miniShareBtn" class="btn btn-green" type="button" hidden data-en="📤 Share Score" data-es="📤 Compartir">📤 Share Score</button>
               <button id="miniResetBtn" class="btn btn-ghost" type="button">🔄 Reset</button>
             </div>
           </div>
@@ -176,6 +178,10 @@
             <div class="wc-actions">
               <button id="wcAttackBtn" class="btn btn-red btn-lg" type="button">⚔️ ATTACK</button>
               <button id="wcSuperBtn" class="btn btn-gold btn-lg" type="button" disabled>⚡ SUPER!</button>
+            </div>
+            <div class="wc-qr-box">
+              <img id="wcQrImg" src="" alt="QR Web Controller" width="96" height="96" />
+              <span data-en="Scan on iPhone / iPad" data-es="Escanea en iPhone / iPad">Scan on iPhone / iPad</span>
             </div>
           </div>
         </div>
