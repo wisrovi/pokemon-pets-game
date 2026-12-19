@@ -102,38 +102,56 @@
             <button class="tab-btn" data-hero="bulbasaur" type="button">🌿 Bulbasaur</button>
             <button class="tab-btn" data-hero="eevee" type="button">⭐ Eevee</button>
             <button class="tab-btn" data-hero="riolu" type="button">🥊 Riolu</button>
+            <select id="miniAllHeroSelect" class="mini-trainer-input" aria-label="All 24 Heroes"></select>
           </div>
           <div class="mini-toggles">
             <input id="miniTrainerName" class="mini-trainer-input" type="text" maxlength="16" placeholder="Trainer Name" aria-label="Trainer Name" />
+            <button id="miniDiffBtn" class="lang-btn" type="button">⭐ Normal</button>
+            <button id="miniWaveBtn" class="lang-btn" type="button">👹 Boss</button>
             <button id="miniAddAllyBtn" class="lang-btn" type="button" data-en="📱 Summon Phone Ally" data-es="📱 Invocar desde Móvil">📱 Summon Phone Ally</button>
             <button id="miniBossBtn" class="lang-btn" type="button" data-en="👹 Wake Boss" data-es="👹 Invocar Boss">👹 Wake Boss</button>
             <button id="mini2PBtn" class="lang-btn" type="button">👥 2P: OFF</button>
             <button id="miniModeBtn" class="lang-btn" type="button">🤖 Bot: ON</button>
             <button id="miniWallpaperBtn" class="lang-btn" type="button">🐧 Ubuntu</button>
-            <button id="miniSoundBtn" class="lang-btn" type="button">🔇 SFX: OFF</button>
+            <button id="miniSoundBtn" class="lang-btn" type="button">🔇 Audio: OFF</button>
+            <button id="miniPauseBtn" class="lang-btn" type="button" title="Pause (P)">⏸</button>
+            <button id="miniFsBtn" class="lang-btn" type="button" title="Fullscreen">⛶</button>
           </div>
         </div>
 
-        <div class="mini-arena-wrap reveal">
+        <div class="mini-arena-wrap reveal" id="miniArenaWrap">
           <canvas id="miniArenaCanvas" width="880" height="430" tabindex="0"></canvas>
           <div class="mini-controls">
-            <div class="dpad">
-              <button class="pad-btn" data-dir="up" type="button">⬆️</button>
-              <div class="dpad-mid">
-                <button class="pad-btn" data-dir="left" type="button">⬅️</button>
-                <button class="pad-btn" data-dir="down" type="button">⬇️</button>
-                <button class="pad-btn" data-dir="right" type="button">➡️</button>
+            <div class="mini-move-cluster">
+              <div id="miniJoystick" class="mini-joystick" title="360° Touch Joystick">
+                <div id="miniJoyKnob" class="mini-joy-knob"></div>
+              </div>
+              <div class="dpad">
+                <button class="pad-btn" data-dir="up" type="button">⬆️</button>
+                <div class="dpad-mid">
+                  <button class="pad-btn" data-dir="left" type="button">⬅️</button>
+                  <button class="pad-btn" data-dir="down" type="button">⬇️</button>
+                  <button class="pad-btn" data-dir="right" type="button">➡️</button>
+                </div>
               </div>
             </div>
-            <div class="mini-status" id="miniStatus" data-en="Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!" data-es="Tip: ¡Ve al Montículo Rojo y Excava, o dispara a la Minicasa!">Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!</div>
+            <div class="mini-status-col">
+              <div class="mini-status" id="miniStatus" data-en="Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!" data-es="Tip: ¡Ve al Montículo Rojo y Excava, o dispara a la Minicasa!">Tip: Walk to the Red Mound & Dig, or shoot the Minicasa!</div>
+              <div class="mini-tour-links">
+                <button id="miniTourBtn" class="mini-link-btn" type="button" data-en="🎯 Skip Guide" data-es="🎯 Saltar Guía">🎯 Skip Guide</button>
+                <button id="miniTapMoveBtn" class="mini-link-btn" type="button" data-en="🖱️ Tap-Move: OFF" data-es="🖱️ Clic-Mover: OFF">🖱️ Tap-Move: OFF</button>
+              </div>
+            </div>
             <div class="mini-action-btns">
               <button id="miniAttackBtn" class="btn btn-red" type="button">⚔️ Attack</button>
+              <button id="miniDashBtn" class="btn btn-ghost" type="button" title="Dash (Shift/C)">💨 Dash</button>
               <button id="miniSuperBtn" class="btn btn-gold" type="button" disabled>⚡ SUPER!</button>
               <button id="miniShareBtn" class="btn btn-green" type="button" hidden data-en="📤 Share Score" data-es="📤 Compartir">📤 Share Score</button>
               <button id="miniResetBtn" class="btn btn-ghost" type="button">🔄 Reset</button>
               <a href="#install" class="btn btn-blue" data-en="⬇️ Play on Real PC + Phone" data-es="⬇️ Jugar en PC + Móvil Real">⬇️ Play on Real PC + Phone</a>
             </div>
           </div>
+          <div id="miniAchievements" class="mini-achievements"></div>
         </div>
 
         <!-- TOP 5 HALL OF FAME -->
