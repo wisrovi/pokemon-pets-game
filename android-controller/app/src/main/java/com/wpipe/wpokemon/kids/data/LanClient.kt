@@ -29,7 +29,8 @@ class LanClient {
         .build()
 
     private val wsClient = OkHttpClient.Builder()
-        .pingInterval(5, TimeUnit.SECONDS)
+        .pingInterval(10, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     private var webSocket: WebSocket? = null
@@ -115,19 +116,19 @@ class LanClient {
 
         webSocket = wsClient.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                onConnected()
+                if (webSocket === this@LanClient.webSocket) onConnected()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                HeroCatalog.parseArenaState(text)?.let(onState)
+                if (webSocket === this@LanClient.webSocket) HeroCatalog.parseArenaState(text)?.let(onState)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                onDisconnected(t.message ?: "Connection lost")
+                if (webSocket === this@LanClient.webSocket) onDisconnected(t.message ?: "Connection lost")
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                onDisconnected(reason.ifEmpty { "Disconnected" })
+                if (webSocket === this@LanClient.webSocket) onDisconnected(reason.ifEmpty { "Disconnected" })
             }
         })
     }
