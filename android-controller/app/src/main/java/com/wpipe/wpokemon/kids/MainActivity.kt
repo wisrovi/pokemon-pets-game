@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
                 var inArena by remember { mutableStateOf(false) }
                 var manualExit by remember { mutableStateOf(false) }
                 var reconnectAttempts by remember { mutableIntStateOf(0) }
+                var lastDisconnectReason by remember { mutableStateOf("") }
                 var arenaState by remember { mutableStateOf(ArenaStateView()) }
                 var lastEndedMatch by remember { mutableIntStateOf(-1) }
                 var newlyUnlockedSpecie by remember { mutableStateOf<String?>(null) }
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
                         onConnected = {
                             runOnUiThread {
                                 reconnectAttempts = 0
+                                lastDisconnectReason = ""
                                 lanClient.joinArena(
                                     playerId = store.playerId,
                                     playerName = playerName,
@@ -115,6 +117,7 @@ class MainActivity : ComponentActivity() {
                         onDisconnected = { reason ->
                             android.util.Log.w("wPokemonKids", "WS disconnected: $reason")
                             runOnUiThread {
+                                lastDisconnectReason = reason
                                 if (manualExit || !inArena) {
                                     inArena = false
                                 } else if (reconnectAttempts < 15) {
@@ -179,6 +182,7 @@ class MainActivity : ComponentActivity() {
                         wins = wins,
                         discoveredHost = discoveredHost,
                         searchingHost = searchingHost,
+                        lastError = lastDisconnectReason,
                         hostOverride = hostOverride,
                         onHostOverrideChange = {
                             hostOverride = it
