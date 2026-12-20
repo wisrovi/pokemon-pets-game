@@ -185,7 +185,9 @@ class MainActivity : ComponentActivity() {
                         onStartMobileArena = {
                             hostingMobileArena = true
                             ArenaHostService.start(applicationContext)
-                            mobileHost.start { snap -> mobileSnapshot = snap }
+                            mobileHost.start { snap ->
+                                runOnUiThread { mobileSnapshot = snap }
+                            }
                         }
                     )
                 } else {
