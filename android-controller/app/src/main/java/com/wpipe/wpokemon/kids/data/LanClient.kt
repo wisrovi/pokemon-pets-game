@@ -13,6 +13,7 @@ import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.util.concurrent.TimeUnit
 
 data class DiscoveredHost(
@@ -58,14 +59,27 @@ class LanClient {
             probeHttpHost(ip, 47851)?.let { return@withContext it }
         }
 
-        // UDP Broadcast discovery for physical Wi-Fi LAN
+        // UDP Broadcast discovery for physical Wi-Fi LAN (global + per-interface subnet broadcast)
         try {
             DatagramSocket().use { sock ->
                 sock.broadcast = true
-                sock.soTimeout = 1000
+                sock.soTimeout = 1200
                 val msg = "WPOKEMON_KIDS_DISCOVER".toByteArray()
-                val pkt = DatagramPacket(msg, msg.size, InetAddress.getByName("255.255.255.255"), 47850)
-                sock.send(pkt)
+                val targets = linkedSetOf(InetAddress.getByName("255.255.255.255"))
+                try {
+                    NetworkInterface.getNetworkInterfaces()?.toList()?.forEach { iface ->
+                        if (iface.isUp && !iface.isLoopback) {
+                            iface.interfaceAddresses.forEach { ia ->
+                                ia.broadcast?.let { targets.add(it) }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+                for (addr in targets) {
+                    try {
+                        sock.send(DatagramPacket(msg, msg.size, addr, 47850))
+                    } catch (_: Exception) {}
+                }
                 val buf = ByteArray(1024)
                 val resp = DatagramPacket(buf, buf.size)
                 sock.receive(resp)
