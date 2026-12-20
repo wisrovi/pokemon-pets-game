@@ -23,11 +23,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private val lanClient = LanClient()
+    private lateinit var lanClient: LanClient
     private val mobileHost = MobileArenaHost()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lanClient = LanClient(applicationContext)
         val store = CollectionStore(applicationContext)
 
         // Optional QA intent extras for automated multi-emulator testing
@@ -115,10 +116,10 @@ class MainActivity : ComponentActivity() {
                             runOnUiThread {
                                 if (manualExit || !inArena) {
                                     inArena = false
-                                } else if (reconnectAttempts < 5) {
+                                } else if (reconnectAttempts < 12) {
                                     reconnectAttempts++
                                     scope.launch {
-                                        delay(800L)
+                                        delay(1000L)
                                         if (!manualExit && inArena) enterArena()
                                     }
                                 } else {
