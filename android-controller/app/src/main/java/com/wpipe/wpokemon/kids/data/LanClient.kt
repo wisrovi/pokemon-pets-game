@@ -29,7 +29,10 @@ class LanClient {
         .build()
 
     private val wsClient = OkHttpClient.Builder()
-        .pingInterval(10, TimeUnit.SECONDS)
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .writeTimeout(5, TimeUnit.SECONDS)
+        .pingInterval(5, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
