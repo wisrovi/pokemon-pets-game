@@ -1,5 +1,8 @@
 package com.wpipe.wpokemon.kids.data
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.wpipe.wpokemon.kids.domain.ArenaStateView
 import com.wpipe.wpokemon.kids.domain.HeroCatalog
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +26,7 @@ data class DiscoveredHost(
     val players: Int
 )
 
-class LanClient {
+class LanClient(private val context: Context? = null) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(900, TimeUnit.MILLISECONDS)
         .readTimeout(1500, TimeUnit.MILLISECONDS)
@@ -36,6 +39,21 @@ class LanClient {
         .pingInterval(5, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
+
+    private fun wifiBoundWsClient(hostIp: String): OkHttpClient {
+        if (hostIp == "127.0.0.1" || hostIp == "localhost") return wsClient
+        val ctx = context ?: return wsClient
+        return try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return wsClient
+            val wifiNet = cm.allNetworks.firstOrNull { net ->
+                val caps = cm.getNetworkCapabilities(net)
+                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            } ?: return wsClient
+            wsClient.newBuilder().socketFactory(wifiNet.socketFactory).build()
+        } catch (_: Exception) {
+            wsClient
+        }
+    }
 
     private var webSocket: WebSocket? = null
     private var lastMoveSentMs = 0L
@@ -131,7 +149,7 @@ class LanClient {
             .url("ws://$hostIp:$wsPort/ws?role=android_controller")
             .build()
 
-        webSocket = wsClient.newWebSocket(req, object : WebSocketListener() {
+        webSocket = wifiBoundWsClient(hostIp).newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (webSocket === this@LanClient.webSocket) onConnected()
             }
