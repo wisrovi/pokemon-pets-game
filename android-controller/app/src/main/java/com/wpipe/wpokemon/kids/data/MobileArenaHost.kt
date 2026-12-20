@@ -241,7 +241,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         bossX = houseX - 75.0
         bossY = houseY - 45.0
         bossVz = 280.0
-        bossMaxHp = 500 + players.size * 300
+        bossMaxHp = 1200 + players.size * 600
         bossHp = bossMaxHp
         bossAwake = true
         bossScale = 1.0
@@ -398,6 +398,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         var playerId: String? = null
         var outRef: OutputStream? = null
         try {
+            socket.tcpNoDelay = true
             val inp = socket.getInputStream()
             val out = socket.getOutputStream()
             val headerBytes = readHttpHeaders(inp)
@@ -447,23 +448,28 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                 sendWsText(out, snapshotToJson(buildSnapshot()))
 
                 while (running) {
-                    val text = readWsTextFrame(inp) ?: break
-                    val msg = JSONObject(text)
-                    val pid = msg.optString("playerId")
-                    when (msg.optString("type")) {
-                        "JOIN_ARENA" -> {
-                            playerId = pid
-                            joinPlayer(
-                                pid,
-                                msg.optString("playerName", "Kid"),
-                                msg.optString("specie", "pikachu"),
-                                msg.optString("element", "electric")
-                            )
+                    val text = readWsTextFrame(inp, out) ?: break
+                    try {
+                        val msg = JSONObject(text)
+                        val pid = msg.optString("playerId").ifBlank { playerId ?: "" }
+                        when (msg.optString("type")) {
+                            "JOIN_ARENA" -> {
+                                playerId = pid
+                                joinPlayer(
+                                    pid,
+                                    msg.optString("playerName", "Kid"),
+                                    msg.optString("specie", "pikachu"),
+                                    msg.optString("element", "electric")
+                                )
+                            }
+                            "INPUT_MOVE" -> setMove(pid, msg.optDouble("dx", 0.0), msg.optDouble("dy", 0.0))
+                            "INPUT_ATTACK" -> triggerAttack(pid)
+                            "INPUT_ULTIMATE" -> triggerUltimate(pid)
+                            "LEAVE_ARENA" -> leavePlayer(pid)
+                            "PING" -> sendWsText(out, JSONObject().put("type", "PONG").put("ts", msg.optLong("ts", 0L)).toString())
                         }
-                        "INPUT_MOVE" -> setMove(pid, msg.optDouble("dx", 0.0), msg.optDouble("dy", 0.0))
-                        "INPUT_ATTACK" -> triggerAttack(pid)
-                        "INPUT_ULTIMATE" -> triggerUltimate(pid)
-                        "LEAVE_ARENA" -> leavePlayer(pid)
+                    } catch (_: Exception) {
+                        // Ignore malformed frames without dropping the player's WebSocket
                     }
                 }
             }
@@ -489,6 +495,14 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             state = if (phase == "fighting") "active" else "idle",
             shieldTimer = if (phase == "fighting") 2.0 else 0.0
         )
+        if (mode == "boss") {
+            val targetMax = 1200 + players.size * 600
+            if (targetMax > bossMaxHp) {
+                val delta = targetMax - bossMaxHp
+                bossMaxHp = targetMax
+                bossHp += delta
+            }
+        }
         if (phase == "warm_up" && players.size >= 2) {
             startCountdown()
         }
@@ -822,6 +836,9 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             if (mode == "boss" && bossAwake && p.ownerId != "boss" && hypot(bossX - p.x, bossY - p.y) <= (46.0 * bossScale).coerceAtLeast(52.0)) {
                 if (phase == "fighting" || phase == "warm_up") {
                     var dmg = p.damage
+                    if (bossMushroomTimer > 0) {
+                        dmg = (dmg * 0.45).toInt().coerceAtLeast(1) // 55% Giant Mushroom armor
+                    }
                     if (Random.nextDouble() < 0.15) {
                         dmg = (dmg * 1.5).toInt()
                         emitEvent("damage", "CRIT -$dmg!", p.element, bossX, bossY - 48)
@@ -905,7 +922,9 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
 
         if (phase == "fighting") {
             val alive = players.values.filter { it.state != "ko" }
-            if ((players.size >= 2 && alive.size <= 1) || phaseTimer <= 0) {
+            val pvpEnd = mode == "pvp" && players.size >= 2 && alive.size <= 1
+            val bossEnd = mode == "boss" && players.isNotEmpty() && alive.isEmpty()
+            if (pvpEnd || bossEnd || phaseTimer <= 0) {
                 val win = alive.maxByOrNull { it.hearts * 1000 + it.hp }
                 phase = "ended"
                 phaseTimer = 5.0
@@ -1032,12 +1051,11 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     }
 
     @Synchronized
-    private fun sendWsText(out: OutputStream, text: String) {
-        val payload = text.toByteArray(Charsets.UTF_8)
+    private fun sendWsFrame(out: OutputStream, opcodeByte: Int, payload: ByteArray) {
         val header = when {
-            payload.size < 126 -> byteArrayOf(0x81.toByte(), payload.size.toByte())
+            payload.size < 126 -> byteArrayOf(opcodeByte.toByte(), payload.size.toByte())
             payload.size < 65536 -> byteArrayOf(
-                0x81.toByte(), 126.toByte(),
+                opcodeByte.toByte(), 126.toByte(),
                 ((payload.size shr 8) and 0xFF).toByte(), (payload.size and 0xFF).toByte()
             )
             else -> return
@@ -1046,30 +1064,57 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         out.flush()
     }
 
-    private fun readWsTextFrame(inp: InputStream): String? {
-        val b1 = inp.read()
-        val b2 = inp.read()
-        if (b1 == -1 || b2 == -1) return null
-        if ((b1 and 0x0F) == 0x08) return null
-        val masked = (b2 and 0x80) != 0
-        var len = b2 and 0x7F
-        if (len == 126) {
-            len = ((inp.read() and 0xFF) shl 8) or (inp.read() and 0xFF)
-        } else if (len == 127) {
-            return null
-        }
-        val mask = if (masked) ByteArray(4) { inp.read().toByte() } else null
-        val data = ByteArray(len)
+    private fun sendWsText(out: OutputStream, text: String) {
+        sendWsFrame(out, 0x81, text.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun readExact(inp: InputStream, buf: ByteArray): Boolean {
         var read = 0
-        while (read < len) {
-            val r = inp.read(data, read, len - read)
-            if (r <= 0) return null
+        while (read < buf.size) {
+            val r = inp.read(buf, read, buf.size - read)
+            if (r <= 0) return false
             read += r
         }
-        if (mask != null) {
-            for (i in 0 until len) data[i] = (data[i].toInt() xor mask[i % 4].toInt()).toByte()
+        return true
+    }
+
+    private fun readWsTextFrame(inp: InputStream, out: OutputStream): String? {
+        while (true) {
+            val b1 = inp.read()
+            val b2 = inp.read()
+            if (b1 == -1 || b2 == -1) return null
+            val opcode = b1 and 0x0F
+            if (opcode == 0x08) return null // CLOSE
+            val masked = (b2 and 0x80) != 0
+            var len = b2 and 0x7F
+            if (len == 126) {
+                val l1 = inp.read()
+                val l2 = inp.read()
+                if (l1 == -1 || l2 == -1) return null
+                len = ((l1 and 0xFF) shl 8) or (l2 and 0xFF)
+            } else if (len == 127) {
+                return null
+            }
+            val mask = if (masked) {
+                ByteArray(4).also { if (!readExact(inp, it)) return null }
+            } else null
+            val data = ByteArray(len)
+            if (len > 0 && !readExact(inp, data)) return null
+            if (mask != null) {
+                for (i in 0 until len) data[i] = (data[i].toInt() xor mask[i % 4].toInt()).toByte()
+            }
+            if (opcode == 0x09) {
+                // WebSocket PING -> reply with PONG (0x8A) and keep socket alive!
+                sendWsFrame(out, 0x8A, data)
+                continue
+            }
+            if (opcode == 0x0A || (opcode != 0x01 && opcode != 0x00)) {
+                continue
+            }
+            val text = String(data, Charsets.UTF_8)
+            if (text.isBlank()) continue
+            return text
         }
-        return String(data, Charsets.UTF_8)
     }
 
     fun stop() {
