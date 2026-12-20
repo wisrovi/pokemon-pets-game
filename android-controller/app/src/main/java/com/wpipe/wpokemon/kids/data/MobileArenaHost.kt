@@ -3,6 +3,8 @@ package com.wpipe.wpokemon.kids.data
 import com.wpipe.wpokemon.kids.domain.ArenaStateView
 import com.wpipe.wpokemon.kids.domain.PlayerStateView
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
@@ -11,6 +13,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -147,6 +150,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     private var serverSocket: ServerSocket? = null
     private var udpSocket: DatagramSocket? = null
     private val wsOutputs = CopyOnWriteArrayList<OutputStream>()
+    private val wsChannels = CopyOnWriteArrayList<Channel<String>>()
 
     private val players = ConcurrentHashMap<String, MobileFighter>()
     private val projectiles = CopyOnWriteArrayList<MobileProjectile>()
@@ -329,48 +333,60 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         if (running) return
         running = true
 
-        // 1. UDP Discovery responder (:47850)
+        // 1. UDP Discovery responder (:47850) with auto-rebind watchdog
         scope.launch {
-            try {
-                val sock = DatagramSocket(47850)
-                sock.broadcast = true
-                udpSocket = sock
-                val buf = ByteArray(512)
-                while (running) {
-                    try {
-                        val pkt = DatagramPacket(buf, buf.size)
-                        sock.receive(pkt)
-                        val msg = String(pkt.data, 0, pkt.length)
-                        if (msg == "WPOKEMON_KIDS_DISCOVER") {
-                            val beacon = JSONObject()
-                                .put("type", "WPOKEMON_KIDS_HOST")
-                                .put("hostType", "mobile_arena")
-                                .put("hostName", hostName)
-                                .put("wsPort", 47851)
-                                .put("players", players.size)
-                                .put("phase", phase)
-                                .toString()
-                                .toByteArray()
-                            sock.send(DatagramPacket(beacon, beacon.size, pkt.address, pkt.port))
-                        }
-                    } catch (_: Exception) {
-                        if (!running) break
+            val buf = ByteArray(512)
+            while (running) {
+                try {
+                    val sock = DatagramSocket(null).apply {
+                        reuseAddress = true
+                        broadcast = true
+                        bind(InetSocketAddress(47850))
                     }
+                    udpSocket = sock
+                    while (running && !sock.isClosed) {
+                        try {
+                            val pkt = DatagramPacket(buf, buf.size)
+                            sock.receive(pkt)
+                            val msg = String(pkt.data, 0, pkt.length)
+                            if (msg == "WPOKEMON_KIDS_DISCOVER") {
+                                val beacon = JSONObject()
+                                    .put("type", "WPOKEMON_KIDS_HOST")
+                                    .put("hostType", "mobile_arena")
+                                    .put("hostName", hostName)
+                                    .put("wsPort", 47851)
+                                    .put("players", players.size)
+                                    .put("phase", phase)
+                                    .toString()
+                                    .toByteArray()
+                                sock.send(DatagramPacket(beacon, beacon.size, pkt.address, pkt.port))
+                            }
+                        } catch (_: Exception) {
+                            if (!running || sock.isClosed) break
+                        }
+                    }
+                } catch (_: Exception) {
+                    if (running) delay(1000L)
                 }
-            } catch (_: Exception) {
             }
         }
 
-        // 2. HTTP + WebSocket server (:47851)
+        // 2. HTTP + WebSocket server (:47851) with auto-rebind watchdog
         scope.launch {
-            try {
-                val ss = ServerSocket(47851)
-                serverSocket = ss
-                while (running) {
-                    val client = ss.accept()
-                    scope.launch { handleClient(client) }
+            while (running) {
+                try {
+                    val ss = ServerSocket().apply {
+                        reuseAddress = true
+                        bind(InetSocketAddress(47851))
+                    }
+                    serverSocket = ss
+                    while (running && !ss.isClosed) {
+                        val client = ss.accept()
+                        scope.launch { handleClient(client) }
+                    }
+                } catch (_: Exception) {
+                    if (running) delay(1000L)
                 }
-            } catch (_: Exception) {
             }
         }
 
@@ -379,15 +395,18 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             var lastMs = System.currentTimeMillis()
             var tick = 0
             while (running) {
-                val now = System.currentTimeMillis()
-                val dt = ((now - lastMs).coerceIn(1L, 100L)) / 1000.0
-                lastMs = now
-                step(dt)
-                tick++
-                val snap = buildSnapshot()
-                onSnapshot(snap)
-                if (tick % 2 == 0) {
-                    broadcastJSON(snapshotToJson(snap))
+                try {
+                    val now = System.currentTimeMillis()
+                    val dt = ((now - lastMs).coerceIn(1L, 100L)) / 1000.0
+                    lastMs = now
+                    step(dt)
+                    tick++
+                    val snap = buildSnapshot()
+                    onSnapshot(snap)
+                    if (tick % 2 == 0) {
+                        broadcastJSON(snapshotToJson(snap))
+                    }
+                } catch (_: Exception) {
                 }
                 delay(33L)
             }
@@ -397,8 +416,11 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     private fun handleClient(socket: Socket) {
         var playerId: String? = null
         var outRef: OutputStream? = null
+        var txChannel: Channel<String>? = null
+        var writerJob: Job? = null
         try {
             socket.tcpNoDelay = true
+            socket.keepAlive = true
             val inp = socket.getInputStream()
             val out = socket.getOutputStream()
             val headerBytes = readHttpHeaders(inp)
@@ -445,7 +467,19 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
 
                 outRef = out
                 wsOutputs.add(out)
-                sendWsText(out, snapshotToJson(buildSnapshot()))
+                val ch = Channel<String>(capacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+                txChannel = ch
+                wsChannels.add(ch)
+                writerJob = scope.launch {
+                    try {
+                        for (payload in ch) {
+                            sendWsText(out, payload)
+                        }
+                    } catch (_: Exception) {
+                        try { socket.close() } catch (_: Exception) {}
+                    }
+                }
+                ch.trySend(snapshotToJson(buildSnapshot()))
 
                 while (running) {
                     val text = readWsTextFrame(inp, out) ?: break
@@ -475,6 +509,11 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             }
         } catch (_: Exception) {
         } finally {
+            txChannel?.let {
+                wsChannels.remove(it)
+                it.close()
+            }
+            writerJob?.cancel()
             outRef?.let { wsOutputs.remove(it) }
             playerId?.let { leavePlayer(it) }
             try { socket.close() } catch (_: Exception) {}
@@ -510,7 +549,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
 
     private fun leavePlayer(id: String) {
         players.remove(id)
-        if (players.size < 2 && phase != "warm_up") {
+        if (players.isEmpty() && phase != "warm_up") {
             phase = "warm_up"
         }
     }
@@ -1020,12 +1059,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     }
 
     private fun broadcastJSON(json: String) {
-        for (out in wsOutputs) {
-            try {
-                sendWsText(out, json)
-            } catch (_: Exception) {
-                wsOutputs.remove(out)
-            }
+        for (ch in wsChannels) {
+            ch.trySend(json)
         }
     }
 
@@ -1050,7 +1085,6 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         out.flush()
     }
 
-    @Synchronized
     private fun sendWsFrame(out: OutputStream, opcodeByte: Int, payload: ByteArray) {
         val header = when {
             payload.size < 126 -> byteArrayOf(opcodeByte.toByte(), payload.size.toByte())
@@ -1060,8 +1094,10 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             )
             else -> return
         }
-        out.write(header + payload)
-        out.flush()
+        synchronized(out) {
+            out.write(header + payload)
+            out.flush()
+        }
     }
 
     private fun sendWsText(out: OutputStream, text: String) {
@@ -1121,6 +1157,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         running = false
         try { serverSocket?.close() } catch (_: Exception) {}
         try { udpSocket?.close() } catch (_: Exception) {}
+        wsChannels.forEach { it.close() }
+        wsChannels.clear()
         wsOutputs.clear()
         players.clear()
         projectiles.clear()
