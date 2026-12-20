@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
                 var discoveredHost by remember { mutableStateOf<DiscoveredHost?>(null) }
                 var searchingHost by remember { mutableStateOf(true) }
                 var inArena by remember { mutableStateOf(false) }
+                var isConnecting by remember { mutableStateOf(false) }
                 var manualExit by remember { mutableStateOf(false) }
                 var reconnectAttempts by remember { mutableIntStateOf(0) }
                 var lastDisconnectReason by remember { mutableStateOf("") }
@@ -80,8 +81,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 fun enterArena() {
+                    if (isConnecting) return
                     val host = discoveredHost ?: return
                     val hero = HeroCatalog.findBySpecie(selectedSpecie)
+                    isConnecting = true
                     manualExit = false
                     lanClient.connect(
                         hostIp = host.hostIp,
@@ -103,6 +106,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onConnected = {
                             runOnUiThread {
+                                isConnecting = false
                                 reconnectAttempts = 0
                                 lastDisconnectReason = ""
                                 lanClient.joinArena(
@@ -117,6 +121,7 @@ class MainActivity : ComponentActivity() {
                         onDisconnected = { reason ->
                             android.util.Log.w("wPokemonKids", "WS disconnected: $reason")
                             runOnUiThread {
+                                isConnecting = false
                                 lastDisconnectReason = reason
                                 if (manualExit || !inArena) {
                                     inArena = false
