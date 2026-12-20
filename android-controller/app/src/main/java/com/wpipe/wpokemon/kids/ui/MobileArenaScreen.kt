@@ -720,7 +720,7 @@ fun MobileArenaScreen(
             val isMoving = kotlin.math.abs(f.inputX) > 0.05 || kotlin.math.abs(f.inputY) > 0.05
             val idleBob = if (!isMoving) (sin(elapsed * 4f + cx * 0.01f) * 2.5f).roundToInt() else 0
             val clampedX = (cx - hudWpx / 2).coerceIn(8, (wPx - hudWpx - 8).roundToInt().coerceAtLeast(8))
-            val clampedY = (cy - spritePx / 2 - 40 + idleBob).coerceAtLeast(52)
+            val clampedY = (cy - spritePx / 2 - 40 + idleBob).coerceAtLeast(112)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.offset { IntOffset(clampedX, clampedY) }.width(hudW)
