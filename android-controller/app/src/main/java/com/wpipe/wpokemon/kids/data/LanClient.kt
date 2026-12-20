@@ -40,15 +40,33 @@ class LanClient(private val context: Context? = null) {
         .retryOnConnectionFailure(true)
         .build()
 
-    private fun wifiBoundWsClient(hostIp: String): OkHttpClient {
-        if (hostIp == "127.0.0.1" || hostIp == "localhost") return wsClient
-        val ctx = context ?: return wsClient
+    private fun findWifiNetwork(): android.net.Network? {
+        val ctx = context ?: return null
         return try {
-            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return wsClient
-            val wifiNet = cm.allNetworks.firstOrNull { net ->
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
+            cm.allNetworks.firstOrNull { net ->
                 val caps = cm.getNetworkCapabilities(net)
                 caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-            } ?: return wsClient
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun wifiBoundHttpClient(hostIp: String): OkHttpClient {
+        if (hostIp == "127.0.0.1" || hostIp == "localhost") return http
+        val wifiNet = findWifiNetwork() ?: return http
+        return try {
+            http.newBuilder().socketFactory(wifiNet.socketFactory).build()
+        } catch (_: Exception) {
+            http
+        }
+    }
+
+    private fun wifiBoundWsClient(hostIp: String): OkHttpClient {
+        if (hostIp == "127.0.0.1" || hostIp == "localhost") return wsClient
+        val wifiNet = findWifiNetwork() ?: return wsClient
+        return try {
             wsClient.newBuilder().socketFactory(wifiNet.socketFactory).build()
         } catch (_: Exception) {
             wsClient
@@ -80,6 +98,9 @@ class LanClient(private val context: Context? = null) {
         // UDP Broadcast discovery for physical Wi-Fi LAN (global + per-interface subnet broadcast)
         try {
             DatagramSocket().use { sock ->
+                findWifiNetwork()?.let { net ->
+                    try { net.bindSocket(sock) } catch (_: Exception) {}
+                }
                 sock.broadcast = true
                 sock.soTimeout = 1200
                 val msg = "WPOKEMON_KIDS_DISCOVER".toByteArray()
@@ -119,7 +140,7 @@ class LanClient(private val context: Context? = null) {
     private fun probeHttpHost(host: String, port: Int): DiscoveredHost? {
         return try {
             val req = Request.Builder().url("http://$host:$port/health").get().build()
-            http.newCall(req).execute().use { resp ->
+            wifiBoundHttpClient(host).newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return null
                 val body = resp.body?.string() ?: return null
                 val json = JSONObject(body)
@@ -202,6 +223,13 @@ class LanClient(private val context: Context? = null) {
         val obj = JSONObject()
             .put("type", "INPUT_ULTIMATE")
             .put("playerId", playerId)
+        webSocket?.send(obj.toString())
+    }
+
+    fun sendPing() {
+        val obj = JSONObject()
+            .put("type", "PING")
+            .put("ts", System.currentTimeMillis())
         webSocket?.send(obj.toString())
     }
 
