@@ -361,11 +361,13 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                                     .toByteArray()
                                 sock.send(DatagramPacket(beacon, beacon.size, pkt.address, pkt.port))
                             }
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
                             if (!running || sock.isClosed) break
+                            runCatching { android.util.Log.w("MobileArenaHost", "UDP recv err: ${e.message}") }
                         }
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    runCatching { android.util.Log.w("MobileArenaHost", "UDP bind err: ${e.message}") }
                     if (running) delay(1000L)
                 }
             }
@@ -384,7 +386,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                         val client = ss.accept()
                         scope.launch { handleClient(client) }
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    runCatching { android.util.Log.w("MobileArenaHost", "TCP accept/bind err: ${e.message}") }
                     if (running) delay(1000L)
                 }
             }
@@ -475,7 +478,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                         for (payload in ch) {
                             sendWsText(out, payload)
                         }
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        runCatching { android.util.Log.w("MobileArenaHost", "WS writer err ($playerId): ${e.message}") }
                         try { socket.close() } catch (_: Exception) {}
                     }
                 }
@@ -507,7 +511,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            runCatching { android.util.Log.w("MobileArenaHost", "handleClient err ($playerId): ${e.message}") }
         } finally {
             txChannel?.let {
                 wsChannels.remove(it)
