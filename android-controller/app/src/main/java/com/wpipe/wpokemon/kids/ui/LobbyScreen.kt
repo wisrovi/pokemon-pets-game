@@ -38,6 +38,7 @@ fun LobbyScreen(
     wins: Int,
     discoveredHost: DiscoveredHost?,
     searchingHost: Boolean,
+    lastError: String = "",
     hostOverride: String,
     onHostOverrideChange: (String) -> Unit,
     onRefreshDiscovery: () -> Unit,
@@ -88,6 +89,7 @@ fun LobbyScreen(
                     val hostLabel = when {
                         discoveredHost != null -> "🟢 ${discoveredHost.hostName} (${discoveredHost.players} en arena)"
                         searchingHost -> "🟡 Buscando Arena..."
+                        lastError.isNotBlank() -> "🔴 Sin Arena (${lastError.take(28)})"
                         else -> "🔴 Sin Arena (Toca para reintentar)"
                     }
                     Surface(
