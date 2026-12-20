@@ -33,10 +33,10 @@ class LanClient(private val context: Context? = null) {
         .build()
 
     private val wsClient = OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
+        .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
-        .writeTimeout(5, TimeUnit.SECONDS)
-        .pingInterval(5, TimeUnit.SECONDS)
+        .writeTimeout(8, TimeUnit.SECONDS)
+        .pingInterval(25, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
@@ -198,7 +198,12 @@ class LanClient(private val context: Context? = null) {
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (webSocket === this@LanClient.webSocket) HeroCatalog.parseArenaState(text)?.let(onState)
+                if (webSocket === this@LanClient.webSocket) {
+                    try {
+                        HeroCatalog.parseArenaState(text)?.let(onState)
+                    } catch (_: Exception) {
+                    }
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
