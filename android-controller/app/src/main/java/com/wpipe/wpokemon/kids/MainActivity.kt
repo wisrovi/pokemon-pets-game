@@ -112,11 +112,12 @@ class MainActivity : ComponentActivity() {
                                 inArena = true
                             }
                         },
-                        onDisconnected = {
+                        onDisconnected = { reason ->
+                            android.util.Log.w("wPokemonKids", "WS disconnected: $reason")
                             runOnUiThread {
                                 if (manualExit || !inArena) {
                                     inArena = false
-                                } else if (reconnectAttempts < 12) {
+                                } else if (reconnectAttempts < 15) {
                                     reconnectAttempts++
                                     scope.launch {
                                         delay(1000L)
@@ -139,6 +140,8 @@ class MainActivity : ComponentActivity() {
                             if (autoJoin && discoveredHost != null) {
                                 enterArena()
                             }
+                        } else if (inArena) {
+                            lanClient.sendPing()
                         }
                         delay(2500L)
                     }
