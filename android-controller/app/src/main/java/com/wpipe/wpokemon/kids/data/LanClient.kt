@@ -76,14 +76,36 @@ class LanClient(private val context: Context? = null) {
     private var webSocket: WebSocket? = null
     private var lastMoveSentMs = 0L
 
+    private fun getWifiGatewayIp(): String? {
+        val ctx = context ?: return null
+        return try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val wifiNet = findWifiNetwork()
+            if (cm != null && wifiNet != null) {
+                val lp = cm.getLinkProperties(wifiNet)
+                val gw = lp?.routes?.firstOrNull { it.isDefaultRoute && it.gateway is java.net.Inet4Address }?.gateway?.hostAddress
+                if (!gw.isNullOrBlank() && gw != "0.0.0.0") return gw
+            }
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+            @Suppress("DEPRECATION")
+            val ipInt = wm?.dhcpInfo?.gateway ?: 0
+            if (ipInt != 0) {
+                "${ipInt and 0xff}.${(ipInt shr 8) and 0xff}.${(ipInt shr 16) and 0xff}.${(ipInt shr 24) and 0xff}"
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /**
      * Hybrid LAN discovery:
-     * 1) Probes override/Docker/emulator candidates via HTTP /health
+     * 1) Probes override/Wi-Fi gateway/Hotspot/Docker/emulator candidates via HTTP /health
      * 2) Sends UDP broadcast on :47850 for real Wi-Fi LAN hosts
      */
     suspend fun discoverHost(customIp: String = ""): DiscoveredHost? = withContext(Dispatchers.IO) {
         val candidates = buildList {
             if (customIp.isNotBlank()) add(customIp.trim())
+            getWifiGatewayIp()?.let { add(it) }
             add("192.168.43.1") // Android Wi-Fi Hotspot host gateway
             add("192.168.49.1") // Android Wi-Fi Direct gateway
             add("ubuntu-desktop-host")
