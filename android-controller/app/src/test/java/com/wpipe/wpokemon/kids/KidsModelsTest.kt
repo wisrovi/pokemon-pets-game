@@ -59,4 +59,42 @@ class KidsModelsTest {
         host.resetRound()
         assertTrue(host.localIpAddress().isNotBlank())
     }
+
+    @Test
+    fun mobileArenaHostHandlesOkHttpPingAndBossAttackWithoutDisconnect() {
+        val host = MobileArenaHost("PingQA")
+        var latestSnap: com.wpipe.wpokemon.kids.data.MobileSnapshot? = null
+        host.start { latestSnap = it }
+        Thread.sleep(350)
+        val client = okhttp3.OkHttpClient.Builder()
+            .pingInterval(1, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        val req = okhttp3.Request.Builder().url("ws://127.0.0.1:47851/ws?role=android_controller").build()
+        var disconnected = false
+        val opened = java.util.concurrent.CountDownLatch(1)
+        val ws = client.newWebSocket(req, object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) {
+                opened.countDown()
+            }
+            override fun onFailure(webSocket: okhttp3.WebSocket, t: Throwable, response: okhttp3.Response?) {
+                disconnected = true
+            }
+            override fun onClosed(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
+                disconnected = true
+            }
+        })
+        assertTrue("WS should open", opened.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        ws.send("""{"type":"JOIN_ARENA","playerId":"p1","playerName":"Leo","specie":"pikachu","element":"electric"}""")
+        Thread.sleep(150)
+        host.wakeBoss()
+        // Send attacks & wait >2.5s across multiple 1s OkHttp PING/PONG frames
+        repeat(6) {
+            ws.send("""{"type":"INPUT_ATTACK","playerId":"p1"}""")
+            Thread.sleep(450)
+        }
+        assertTrue("Player must NOT disconnect on Boss attack or PING", !disconnected)
+        assertTrue("Boss HP should be >= 1500 for long kid battles", (latestSnap?.boss?.maxHp ?: 0) >= 1500)
+        ws.close(1000, "done")
+        host.stop()
+    }
 }
