@@ -1,10 +1,12 @@
 package com.wpipe.wpokemon.kids
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import com.wpipe.wpokemon.kids.data.ArenaHostService
 import com.wpipe.wpokemon.kids.data.CollectionStore
 import com.wpipe.wpokemon.kids.data.DiscoveredHost
 import com.wpipe.wpokemon.kids.data.LanClient
@@ -53,9 +55,19 @@ class MainActivity : ComponentActivity() {
                 var discoveredHost by remember { mutableStateOf<DiscoveredHost?>(null) }
                 var searchingHost by remember { mutableStateOf(true) }
                 var inArena by remember { mutableStateOf(false) }
+                var manualExit by remember { mutableStateOf(false) }
+                var reconnectAttempts by remember { mutableIntStateOf(0) }
                 var arenaState by remember { mutableStateOf(ArenaStateView()) }
                 var lastEndedMatch by remember { mutableIntStateOf(-1) }
                 var newlyUnlockedSpecie by remember { mutableStateOf<String?>(null) }
+
+                LaunchedEffect(hostingMobileArena, inArena) {
+                    if (hostingMobileArena || inArena) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
 
                 fun runDiscovery() {
                     scope.launch {
@@ -68,40 +80,59 @@ class MainActivity : ComponentActivity() {
                 fun enterArena() {
                     val host = discoveredHost ?: return
                     val hero = HeroCatalog.findBySpecie(selectedSpecie)
+                    manualExit = false
                     lanClient.connect(
                         hostIp = host.hostIp,
                         wsPort = host.wsPort,
                         onState = { nextState ->
-                            arenaState = nextState
-                            if (nextState.phase == "ended" && nextState.matchNumber != lastEndedMatch) {
-                                lastEndedMatch = nextState.matchNumber
-                                val won = nextState.winnerId == store.playerId
-                                val unlocked = store.recordBattleAndUnlock(won)
-                                unlockedSpecies = store.unlockedSpecies()
-                                wins = store.wins
-                                newlyUnlockedSpecie = unlocked
-                            } else if (nextState.phase != "ended") {
-                                newlyUnlockedSpecie = null
+                            runOnUiThread {
+                                arenaState = nextState
+                                if (nextState.phase == "ended" && nextState.matchNumber != lastEndedMatch) {
+                                    lastEndedMatch = nextState.matchNumber
+                                    val won = nextState.winnerId == store.playerId
+                                    val unlocked = store.recordBattleAndUnlock(won)
+                                    unlockedSpecies = store.unlockedSpecies()
+                                    wins = store.wins
+                                    newlyUnlockedSpecie = unlocked
+                                } else if (nextState.phase != "ended") {
+                                    newlyUnlockedSpecie = null
+                                }
                             }
                         },
                         onConnected = {
-                            lanClient.joinArena(
-                                playerId = store.playerId,
-                                playerName = playerName,
-                                specie = hero.specie,
-                                element = hero.element
-                            )
-                            inArena = true
+                            runOnUiThread {
+                                reconnectAttempts = 0
+                                lanClient.joinArena(
+                                    playerId = store.playerId,
+                                    playerName = playerName,
+                                    specie = hero.specie,
+                                    element = hero.element
+                                )
+                                inArena = true
+                            }
                         },
                         onDisconnected = {
-                            inArena = false
+                            runOnUiThread {
+                                if (manualExit || !inArena) {
+                                    inArena = false
+                                } else if (reconnectAttempts < 5) {
+                                    reconnectAttempts++
+                                    scope.launch {
+                                        delay(800L)
+                                        if (!manualExit && inArena) enterArena()
+                                    }
+                                } else {
+                                    reconnectAttempts = 0
+                                    inArena = false
+                                }
+                            }
                         }
                     )
                 }
 
                 LaunchedEffect(Unit) {
                     while (true) {
-                        if (!inArena) {
+                        if (!inArena && !hostingMobileArena) {
                             discoveredHost = lanClient.discoverHost(hostOverride)
                             searchingHost = false
                             if (autoJoin && discoveredHost != null) {
@@ -121,6 +152,7 @@ class MainActivity : ComponentActivity() {
                         onToggleMode = { mobileHost.toggleMode() },
                         onStopHost = {
                             mobileHost.stop()
+                            ArenaHostService.stop(applicationContext)
                             hostingMobileArena = false
                         },
                         onWakeBoss = { mobileHost.wakeBoss() },
@@ -152,6 +184,7 @@ class MainActivity : ComponentActivity() {
                         onEnterArena = { enterArena() },
                         onStartMobileArena = {
                             hostingMobileArena = true
+                            ArenaHostService.start(applicationContext)
                             mobileHost.start { snap -> mobileSnapshot = snap }
                         }
                     )
@@ -166,6 +199,8 @@ class MainActivity : ComponentActivity() {
                         onAttack = { lanClient.sendAttack(store.playerId) },
                         onUltimate = { lanClient.sendUltimate(store.playerId) },
                         onExitArena = {
+                            manualExit = true
+                            reconnectAttempts = 0
                             lanClient.leaveArena(store.playerId)
                             lanClient.disconnect()
                             inArena = false
@@ -179,6 +214,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         lanClient.disconnect()
         mobileHost.stop()
+        ArenaHostService.stop(applicationContext)
         super.onDestroy()
     }
 }
