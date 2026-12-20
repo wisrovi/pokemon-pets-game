@@ -65,3 +65,22 @@ flowchart LR
 - **Linux 1-line:** `curl -fsSL https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.sh | bash`
 - **Windows 1-line (PowerShell):** `irm https://wpokemon-kids-cdn.wisrovi-rodriguez.workers.dev/download/install.ps1 | iex`
 - **Android APK:** [`android-controller/wpokemon-kids-controller.apk`](android-controller/wpokemon-kids-controller.apk)
+
+### Running the Desktop Binary (`wpokemon-kids-arena`)
+After running the 1-line installer, launch the Arena host directly from your terminal (or desktop shortcut):
+```bash
+~/.local/bin/wpokemon-kids-arena --mode boss --name "LivingRoom" --port 47851
+```
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--mode` | `pvp` | Start in `boss` (Co-op Boss Raid) or `pvp` (Arena Brawl) |
+| `--name` | `Kids Arena` | Custom Arena name shown in phone discovery |
+| `--port` | `47851` | HTTP & WebSocket port (`47850/udp` is used for LAN discovery) |
+| `--headless` | `false` | Run without opening the desktop window (for servers/CI) |
+
+### Chromecast Google TV & Mobile Arena Mode
+You can also turn any **Chromecast with Google TV** (`LEANBACK_LAUNCHER` + D-Pad remote) or spare Android phone into a standalone Arena host (`USAR COMO ARENA (TV / MÓVIL)`), powered by `ArenaHostService` (`PARTIAL_WAKE_LOCK` + `WIFI_MODE_FULL_LOW_LATENCY` + `FLAG_KEEP_SCREEN_ON`) so long Boss battles never drop:
+
+| 1080p Chromecast TV Arena (3 Players + Mounds) | Galaxy S10 (3040×1440) Co-op Boss Raid |
+| --- | --- |
+| ![Chromecast TV 1080p Arena](media/android_arena_tv_1080p_qa.png) | ![Galaxy S10 Boss Raid](media/android_arena_s10_boss_qa.png) |
