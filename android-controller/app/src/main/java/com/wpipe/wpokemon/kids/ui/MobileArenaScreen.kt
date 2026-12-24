@@ -362,6 +362,68 @@ fun MobileArenaScreen(
 
         // Canvas layer: Stadium markings, Mounds, Minicasa, Pickups, Shadows, Projectiles, Shockwaves, Confetti
         Canvas(modifier = Modifier.fillMaxSize()) {
+            // Theme-specific desktop/stadium backdrop details
+            when (themeIndex) {
+                1 -> {
+                    // Estadio: alternating turf stripes + halfway line
+                    for (stripe in 0 until 8 step 2) {
+                        drawRect(
+                            color = Color.White.copy(alpha = 0.03f),
+                            topLeft = Offset(offX + stripe * (arenaW / 8f), offY + 12f * fitScale),
+                            size = Size(arenaW / 8f, arenaH - 24f * fitScale)
+                        )
+                    }
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.14f),
+                        start = Offset(offX + arenaW / 2f, offY + 12f * fitScale),
+                        end = Offset(offX + arenaW / 2f, offY + arenaH - 12f * fitScale),
+                        strokeWidth = 2.5f * fitScale
+                    )
+                }
+                2 -> {
+                    // Ubuntu Desktop: subtle top GNOME bar + left app dock
+                    drawRect(
+                        color = Color.Black.copy(alpha = 0.35f),
+                        topLeft = Offset(0f, 0f),
+                        size = Size(size.width, 26f * fitScale)
+                    )
+                    drawRect(
+                        color = Color.Black.copy(alpha = 0.30f),
+                        topLeft = Offset(0f, 26f * fitScale),
+                        size = Size(38f * fitScale, size.height - 26f * fitScale)
+                    )
+                    val dockColors = listOf(Color(0xFFE95420), Color(0xFF38BDF8), Color(0xFFFACC15), Color(0xFF22C55E))
+                    dockColors.forEachIndexed { idx, dc ->
+                        drawRoundRect(
+                            color = dc.copy(alpha = 0.55f),
+                            topLeft = Offset(8f * fitScale, (110f + idx * 42f) * fitScale),
+                            size = Size(22f * fitScale, 22f * fitScale),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f * fitScale, 5f * fitScale)
+                        )
+                    }
+                }
+                3 -> {
+                    // Windows Desktop: subtle bottom taskbar + Start icon
+                    val tbH = 34f * fitScale
+                    drawRect(
+                        color = Color(0xFF020617).copy(alpha = 0.55f),
+                        topLeft = Offset(0f, size.height - tbH),
+                        size = Size(size.width, tbH)
+                    )
+                    val sx = size.width / 2f - 48f * fitScale
+                    val sy = size.height - tbH + 8f * fitScale
+                    for (r in 0..1) {
+                        for (c in 0..1) {
+                            drawRect(
+                                color = Color(0xFF38BDF8).copy(alpha = 0.75f),
+                                topLeft = Offset(sx + c * 9f * fitScale, sy + r * 9f * fitScale),
+                                size = Size(7.5f * fitScale, 7.5f * fitScale)
+                            )
+                        }
+                    }
+                }
+            }
+
             // Subtle Stadium / Arena border + Wall-hit red pulse + Center Pokeball watermark
             val borderCol = if (wallFlash > 0f) Color(0xFFEF4444).copy(alpha = (wallFlash * 2.2f).coerceIn(0f, 0.85f)) else Color.White.copy(alpha = 0.09f)
             drawRect(
