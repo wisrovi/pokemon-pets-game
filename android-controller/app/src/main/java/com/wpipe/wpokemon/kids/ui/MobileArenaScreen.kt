@@ -879,8 +879,39 @@ fun MobileArenaScreen(
             }
         }
 
-        // Giant Centered Countdown / Victory Splash
-        if (snapshot.phase == "countdown" && snapshot.countdownSec > 0) {
+        // Giant Centered Countdown / Victory Splash / Empty Arena Welcome Card
+        if (snapshot.phase == "warm_up" && snapshot.players.isEmpty() && !showIpCard) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xCC0F172A))
+                    .border(2.dp, Color(0xFF38BDF8), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+            ) {
+                Text(
+                    text = "🎮 ¡ARENA LISTA PARA JUGAR!",
+                    color = Color(0xFFFACC15),
+                    fontSize = if (isTv) 24.sp else 17.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Conecta los móviles a: $localIp",
+                    color = Color.White,
+                    fontSize = if (isTv) 20.sp else 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "O pulsa 🤖 +Bot arriba para practicar al instante",
+                    color = Color(0xFFBAE6FD),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        } else if (snapshot.phase == "countdown" && snapshot.countdownSec > 0) {
             Text(
                 text = "${snapshot.countdownSec}",
                 color = Color(0xFFFACC15),
