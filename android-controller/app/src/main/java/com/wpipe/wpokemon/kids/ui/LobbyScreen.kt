@@ -215,30 +215,66 @@ fun LobbyScreen(
                 }
 
                 var playBtnFocused by remember { mutableStateOf(false) }
-                Button(
-                    onClick = {
-                        if (discoveredHost != null) onEnterArena() else onStartMobileArena()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (discoveredHost != null) Color(0xFF22C55E) else Color(0xFF7C3AED)
-                    ),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(64.dp)
-                        .onFocusChanged { playBtnFocused = it.isFocused }
-                        .border(
-                            width = if (playBtnFocused) 3.dp else 0.dp,
-                            color = if (playBtnFocused) Color(0xFFFACC15) else Color.Transparent,
-                            shape = RoundedCornerShape(20.dp)
+                if (discoveredHost != null) {
+                    Button(
+                        onClick = onEnterArena,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .height(64.dp)
+                            .onFocusChanged { playBtnFocused = it.isFocused }
+                            .border(
+                                width = if (playBtnFocused) 3.dp else 0.dp,
+                                color = if (playBtnFocused) Color(0xFFFACC15) else Color.Transparent,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                    ) {
+                        Text(
+                            text = "⚔ ¡ENTRAR A PELEAR!",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold
                         )
-                ) {
-                    Text(
-                        text = if (discoveredHost != null) "⚔ ¡ENVIAR A LA ARENA!" else "📺 USAR COMO ARENA (TV / MÓVIL)",
-                        color = Color.White,
-                        fontSize = if (discoveredHost != null) 20.sp else 15.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    }
+
+                    Button(
+                        onClick = onStartMobileArena,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .weight(0.75f)
+                            .height(64.dp)
+                    ) {
+                        Text(
+                            text = "📺 MODO ARENA",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onStartMobileArena,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .height(64.dp)
+                            .onFocusChanged { playBtnFocused = it.isFocused }
+                            .border(
+                                width = if (playBtnFocused) 3.dp else 0.dp,
+                                color = if (playBtnFocused) Color(0xFFFACC15) else Color.Transparent,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                    ) {
+                        Text(
+                            text = "📺 USAR COMO ARENA (TV / MÓVIL)",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }
