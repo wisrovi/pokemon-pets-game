@@ -94,6 +94,10 @@ class KidsModelsTest {
         }
         assertTrue("Player must NOT disconnect on Boss attack or PING", !disconnected)
         assertTrue("Boss HP should be >= 1500 for long kid battles", (latestSnap?.boss?.maxHp ?: 0) >= 1500)
+        assertTrue("Center magnet must be disabled", latestSnap?.magnetActive == false)
+        assertTrue("Kid-friendly Auto-Aim must be ON by default", host.autoAimEnabled)
+        host.toggleAutoAim()
+        assertTrue("Auto-Aim must be configurable to Manual", !host.autoAimEnabled)
         ws.close(1000, "done")
         host.stop()
     }
