@@ -1,5 +1,7 @@
 package com.wpipe.wpokemon.kids.ui
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,6 +42,18 @@ fun ControllerScreen(
     onExitArena: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val toneGen = remember {
+        try {
+            ToneGenerator(AudioManager.STREAM_MUSIC, 45)
+        } catch (_: Exception) {
+            null
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            try { toneGen?.release() } catch (_: Exception) {}
+        }
+    }
     val me: PlayerStateView? = arenaState.players.firstOrNull { it.id == myPlayerId }
     val hp = me?.hp ?: 100
     val maxHp = (me?.maxHp ?: 100).coerceAtLeast(1)
@@ -127,16 +141,34 @@ fun ControllerScreen(
                 val phaseText = when (arenaState.phase) {
                     "warm_up" -> "CALENTAMIENTO (${arenaState.players.size} en arena)"
                     "countdown" -> "¡LISTOS! ${arenaState.countdownSec}"
-                    "fighting" -> "⚔ PELEA • ${arenaState.timeLeftSec}s"
+                    "fighting" -> if (arenaState.mode == "boss" && arenaState.bossAwake) "👹 BOSS • ${arenaState.timeLeftSec}s" else "⚔ PELEA • ${arenaState.timeLeftSec}s"
                     "ended" -> "🏆 ${arenaState.winnerName}"
                     else -> arenaState.phase.uppercase()
                 }
-                Text(
-                    text = phaseText,
-                    color = Color(0xFFFACC15),
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = phaseText,
+                        color = if (arenaState.mode == "boss") Color(0xFFE9D5FF) else Color(0xFFFACC15),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
+                    )
+                    if (arenaState.mode == "boss" && arenaState.bossAwake && arenaState.phase == "fighting") {
+                        val bPct = (arenaState.bossHp.toFloat() / arenaState.bossMaxHp.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                        LinearProgressIndicator(
+                            progress = { bPct },
+                            color = Color(0xFFA855F7),
+                            trackColor = Color(0xFF334155),
+                            modifier = Modifier.width(130.dp).height(6.dp).clip(RoundedCornerShape(3.dp))
+                        )
+                    } else if (me?.state == "ko") {
+                        Text(
+                            text = "💫 ¡SIN CORAZONES! Anima a tu equipo",
+                            color = Color(0xFFFCA5A5),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
 
                 Button(
                     onClick = onExitArena,
@@ -193,6 +225,7 @@ fun ControllerScreen(
                     Button(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 45) } catch (_: Exception) {}
                             onAttack()
                         },
                         shape = CircleShape,
@@ -212,6 +245,7 @@ fun ControllerScreen(
                         onClick = {
                             if (ultReady) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP2, 95) } catch (_: Exception) {}
                                 onUltimate()
                             }
                         },
