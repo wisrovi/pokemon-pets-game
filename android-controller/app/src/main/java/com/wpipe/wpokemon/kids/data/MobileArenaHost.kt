@@ -945,6 +945,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                         emitEvent("ultimate", "GIANT 4x ${bossSpecie.uppercase()}!", "dragon", bossX, bossY - 60)
                     }
                     if (bossHp <= 0) {
+                        bossHp = 0
                         phase = "ended"
                         phaseTimer = 5.0
                         winnerId = p.ownerId
@@ -952,7 +953,6 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                         winnerSpecie = players[p.ownerId]?.specie ?: "pikachu"
                         winnerKills = players[p.ownerId]?.kills ?: 1
                         winnerDmg = players[p.ownerId]?.damageDealt ?: bossMaxHp
-                        bossHp = bossMaxHp
                         emitEvent("match_end", "$winnerName WINS!", p.element, 640.0, 360.0)
                     }
                 }
@@ -1015,11 +1015,19 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                 val win = alive.maxByOrNull { it.hearts * 1000 + it.hp }
                 phase = "ended"
                 phaseTimer = 5.0
-                winnerId = win?.id ?: ""
-                winnerName = win?.name ?: ""
-                winnerSpecie = win?.specie ?: ""
-                winnerKills = win?.kills ?: 0
-                winnerDmg = win?.damageDealt ?: 0
+                if (bossEnd) {
+                    winnerId = "boss"
+                    winnerName = "👹 ${bossSpecie.uppercase()}"
+                    winnerSpecie = bossSpecie
+                    winnerKills = players.size
+                    winnerDmg = bossMaxHp - bossHp
+                } else {
+                    winnerId = win?.id ?: ""
+                    winnerName = win?.name ?: ""
+                    winnerSpecie = win?.specie ?: ""
+                    winnerKills = win?.kills ?: 0
+                    winnerDmg = win?.damageDealt ?: 0
+                }
             }
         }
     }
@@ -1096,6 +1104,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         return JSONObject()
             .put("type", "ARENA_STATE")
             .put("hostName", hostName)
+            .put("mode", s.mode)
             .put("phase", s.phase)
             .put("timeLeftSec", s.timeLeftSec)
             .put("countdownSec", s.countdownSec)
@@ -1103,6 +1112,10 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             .put("winnerName", s.winnerName)
             .put("winnerSpecie", s.winnerSpecie)
             .put("matchNumber", matchNumber)
+            .put("bossAwake", s.boss.awake)
+            .put("bossSpecie", s.boss.specie)
+            .put("bossHp", s.boss.hp)
+            .put("bossMaxHp", s.boss.maxHp)
             .put("players", arr)
             .toString()
     }
