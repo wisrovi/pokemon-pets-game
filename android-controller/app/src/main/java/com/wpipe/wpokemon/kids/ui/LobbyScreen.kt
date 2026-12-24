@@ -238,6 +238,7 @@ fun LobbyScreen(
                         )
                     }
 
+                    var arenaBtnFocused by remember { mutableStateOf(false) }
                     Button(
                         onClick = onStartMobileArena,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
@@ -245,6 +246,12 @@ fun LobbyScreen(
                         modifier = Modifier
                             .weight(0.75f)
                             .height(64.dp)
+                            .onFocusChanged { arenaBtnFocused = it.isFocused }
+                            .border(
+                                width = if (arenaBtnFocused) 3.dp else 0.dp,
+                                color = if (arenaBtnFocused) Color(0xFFFACC15) else Color.Transparent,
+                                shape = RoundedCornerShape(20.dp)
+                            )
                     ) {
                         Text(
                             text = "📺 MODO ARENA",
