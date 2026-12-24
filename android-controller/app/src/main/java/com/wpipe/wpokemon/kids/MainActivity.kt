@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("player_name")?.let { if (it.isNotBlank()) store.playerName = it }
         intent?.getStringExtra("specie")?.let { if (it.isNotBlank()) store.selectedSpecie = it }
         val autoJoin = intent?.getBooleanExtra("auto_join", false) ?: false
+        val autoArena = intent?.getBooleanExtra("auto_arena", false) ?: false
 
         setContent {
             MaterialTheme {
@@ -46,7 +47,7 @@ class MainActivity : ComponentActivity() {
                 var unlockedSpecies by remember { mutableStateOf(store.unlockedSpecies()) }
                 var wins by remember { mutableIntStateOf(store.wins) }
 
-                var showSplash by remember { mutableStateOf(!autoJoin) }
+                var showSplash by remember { mutableStateOf(!autoJoin && !autoArena) }
                 var hostingMobileArena by remember { mutableStateOf(false) }
                 var mobileSnapshot by remember {
                     mutableStateOf(
@@ -138,6 +139,16 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
+                }
+
+                LaunchedEffect(autoArena) {
+                    if (autoArena && !hostingMobileArena) {
+                        hostingMobileArena = true
+                        ArenaHostService.start(applicationContext)
+                        mobileHost.start { snap ->
+                            runOnUiThread { mobileSnapshot = snap }
+                        }
+                    }
                 }
 
                 LaunchedEffect(Unit) {
