@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.ToneGenerator
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -202,6 +203,9 @@ fun MobileArenaScreen(
     val safePad = if (isTv) 20.dp else 8.dp
 
     var showIpCard by remember { mutableStateOf(false) }
+    BackHandler {
+        if (showIpCard) showIpCard = false else onStopHost()
+    }
     var audioEnabled by remember { mutableStateOf(true) }
     var themeIndex by remember { mutableIntStateOf(0) } // 0=Arcade, 1=Grass, 2=Ubuntu, 3=Windows
     val themeNames = listOf("🌌 Arcade", "🌿 Estadio", "🐧 Ubuntu", "🪟 Windows")
