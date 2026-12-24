@@ -27,6 +27,7 @@ data class PlayerStateView(
 
 data class ArenaStateView(
     val hostName: String = "",
+    val mode: String = "pvp",
     val phase: String = "warm_up",
     val timeLeftSec: Int = 0,
     val countdownSec: Int = 0,
@@ -34,6 +35,10 @@ data class ArenaStateView(
     val winnerName: String = "",
     val winnerSpecie: String = "",
     val matchNumber: Int = 0,
+    val bossAwake: Boolean = false,
+    val bossSpecie: String = "",
+    val bossHp: Int = 0,
+    val bossMaxHp: Int = 1,
     val players: List<PlayerStateView> = emptyList()
 )
 
@@ -107,6 +112,7 @@ object HeroCatalog {
             }
             ArenaStateView(
                 hostName = obj.optString("hostName", "Kids Arena"),
+                mode = obj.optString("mode", "pvp"),
                 phase = obj.optString("phase", "warm_up"),
                 timeLeftSec = obj.optInt("timeLeftSec", 0),
                 countdownSec = obj.optInt("countdownSec", 0),
@@ -114,6 +120,10 @@ object HeroCatalog {
                 winnerName = obj.optString("winnerName", ""),
                 winnerSpecie = obj.optString("winnerSpecie", ""),
                 matchNumber = obj.optInt("matchNumber", 0),
+                bossAwake = obj.optBoolean("bossAwake", false),
+                bossSpecie = obj.optString("bossSpecie", ""),
+                bossHp = obj.optInt("bossHp", 0),
+                bossMaxHp = obj.optInt("bossMaxHp", 1).coerceAtLeast(1),
                 players = list
             )
         } catch (_: Exception) {
