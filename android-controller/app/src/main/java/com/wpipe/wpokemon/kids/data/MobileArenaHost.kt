@@ -92,8 +92,8 @@ data class MobileProjectile(
     val element: String,
     var x: Double,
     var y: Double,
-    val vx: Double,
-    val vy: Double,
+    var vx: Double,
+    var vy: Double,
     val radius: Double,
     val damage: Int,
     var life: Double,
@@ -137,6 +137,7 @@ data class MobileSnapshot(
     val houseSleeping: Boolean = true,
     val houseShaking: Boolean = false,
     val magnetActive: Boolean = false,
+    val autoAimEnabled: Boolean = true,
     val screenShake: Double = 0.0,
     val winnerKills: Int = 0,
     val winnerDmg: Int = 0
@@ -190,6 +191,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
     )
 
     @Volatile var running = false
+        private set
+    @Volatile var autoAimEnabled = true
         private set
 
     private var mode = "pvp"
@@ -311,6 +314,10 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             mode = "pvp"
             bossAwake = false
         }
+    }
+
+    fun toggleAutoAim() {
+        autoAimEnabled = !autoAimEnabled
     }
 
     fun localIpAddress(): String {
@@ -614,15 +621,18 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             }
         }
 
+        val (aimX, aimY) = findBestAimVector(f)
+        f.facingX = aimX
+        f.facingY = aimY
         f.attackCd = 0.35
         projectiles.add(
             MobileProjectile(
                 ownerId = f.id,
                 element = f.element,
-                x = f.x + f.facingX * 36,
-                y = f.y + f.facingY * 36,
-                vx = f.facingX * 520,
-                vy = f.facingY * 520,
+                x = f.x + aimX * 36,
+                y = f.y + aimY * 36,
+                vx = aimX * 520,
+                vy = aimY * 520,
                 radius = 15.0,
                 damage = 14,
                 life = 1.3,
@@ -631,18 +641,38 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         )
     }
 
+    private fun findBestAimVector(f: MobileFighter): Pair<Double, Double> {
+        if (!autoAimEnabled) return f.facingX to f.facingY
+        val targetCoords: Pair<Double, Double>? = if (mode == "boss" && bossAwake) {
+            bossX to bossY
+        } else {
+            players.values
+                .filter { it.id != f.id && it.state != "ko" && it.state != "respawning" }
+                .minByOrNull { hypot(it.x - f.x, it.y - f.y) }
+                ?.let { it.x to it.y }
+        }
+        if (targetCoords == null) return f.facingX to f.facingY
+        val dx = targetCoords.first - f.x
+        val dy = targetCoords.second - f.y
+        val d = hypot(dx, dy)
+        return if (d > 1.0) (dx / d) to (dy / d) else f.facingX to f.facingY
+    }
+
     private fun triggerUltimate(id: String) {
         val f = players[id] ?: return
         if (f.rage < 100 || f.state == "ko") return
         f.rage = 0
+        val (aimX, aimY) = findBestAimVector(f)
+        f.facingX = aimX
+        f.facingY = aimY
         projectiles.add(
             MobileProjectile(
                 ownerId = f.id,
                 element = f.element,
-                x = f.x + f.facingX * 42,
-                y = f.y + f.facingY * 42,
-                vx = f.facingX * 620,
-                vy = f.facingY * 620,
+                x = f.x + aimX * 42,
+                y = f.y + aimY * 42,
+                vx = aimX * 620,
+                vy = aimY * 620,
                 radius = 32.0,
                 damage = 38,
                 life = 1.5,
@@ -785,23 +815,9 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
             f.x = nextX.coerceIn(36.0, 1244.0)
             f.y = nextY.coerceIn(36.0, 684.0)
 
-            // Center gravity magnet if idle > 4.5s
-            if (hypot(f.inputX, f.inputY) < 0.05) {
-                f.idleCombatSec += dt
-                if (f.idleCombatSec > 4.5 && phase == "fighting") {
-                    f.magnetPulled = true
-                    val mdx = 640.0 - f.x
-                    val mdy = 360.0 - f.y
-                    val md = hypot(mdx, mdy).coerceAtLeast(1.0)
-                    f.x += (mdx / md) * 140.0 * dt
-                    f.y += (mdy / md) * 140.0 * dt
-                } else {
-                    f.magnetPulled = false
-                }
-            } else {
-                f.idleCombatSec = 0.0
-                f.magnetPulled = false
-            }
+            // No center gravity attraction magnet: characters stay where kids place them
+            f.idleCombatSec = 0.0
+            f.magnetPulled = false
 
             // Update nearMoundKind
             f.nearMoundKind = ""
@@ -865,6 +881,30 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         val toRemove = mutableListOf<MobileProjectile>()
         while (it.hasNext()) {
             val p = it.next()
+            if (autoAimEnabled && p.ownerId != "boss") {
+                val targetPos: Pair<Double, Double>? = if (mode == "boss" && bossAwake) {
+                    bossX to bossY
+                } else {
+                    players.values
+                        .filter { t -> t.id != p.ownerId && t.state != "ko" && t.state != "respawning" }
+                        .minByOrNull { t -> hypot(t.x - p.x, t.y - p.y) }
+                        ?.let { t -> t.x to t.y }
+                }
+                if (targetPos != null) {
+                    val tx = targetPos.first - p.x
+                    val ty = targetPos.second - p.y
+                    val td = hypot(tx, ty)
+                    val spd = hypot(p.vx, p.vy)
+                    if (td > 12.0 && td < 520.0 && spd > 1.0) {
+                        val steer = (if (p.isUlt) 5.5 else 3.2) * dt
+                        val nvx = p.vx + ((tx / td) * spd - p.vx) * steer.coerceAtMost(0.45)
+                        val nvy = p.vy + ((ty / td) * spd - p.vy) * steer.coerceAtMost(0.45)
+                        val nspd = hypot(nvx, nvy).coerceAtLeast(1.0)
+                        p.vx = (nvx / nspd) * spd
+                        p.vy = (nvy / nspd) * spd
+                    }
+                }
+            }
             p.x += p.vx * dt
             p.y += p.vy * dt
             p.life -= dt
@@ -1023,7 +1063,8 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         events = events.toList(),
         houseSleeping = !bossAwake,
         houseShaking = houseShakeTimer > 0,
-        magnetActive = players.values.any { it.magnetPulled },
+        magnetActive = false,
+        autoAimEnabled = autoAimEnabled,
         screenShake = screenShake,
         winnerKills = winnerKills,
         winnerDmg = winnerDmg
