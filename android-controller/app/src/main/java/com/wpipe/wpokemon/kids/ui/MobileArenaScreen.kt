@@ -264,12 +264,14 @@ fun MobileArenaScreen(
                 val col = elemColor(ev.element)
                 if (ev.text.isNotBlank() && ev.kind != "spawn") {
                     popups.add(ArenaPopup(ev.id, ev.text, col, ev.x.toFloat(), ev.y.toFloat()))
+                    while (popups.size > 10) popups.removeAt(0)
                 }
                 if (ev.kind == "wall_hit") {
                     wallFlash = 0.35f
                 }
                 if (ev.kind == "damage" || ev.kind == "ultimate" || ev.kind == "ko") {
                     shockwaves.add(ArenaShockwave(ev.x.toFloat(), ev.y.toFloat(), col))
+                    while (shockwaves.size > 12) shockwaves.removeAt(0)
                 }
                 if (ev.kind == "ko") {
                     val cols = listOf(col, Color(0xFFFACC15), Color.White)
