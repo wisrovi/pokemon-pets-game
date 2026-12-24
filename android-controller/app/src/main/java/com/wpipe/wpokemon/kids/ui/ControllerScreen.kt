@@ -2,6 +2,7 @@ package com.wpipe.wpokemon.kids.ui
 
 import android.media.AudioManager
 import android.media.ToneGenerator
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ fun ControllerScreen(
     onExitArena: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    BackHandler(onBack = onExitArena)
     val toneGen = remember {
         try {
             ToneGenerator(AudioManager.STREAM_MUSIC, 45)
