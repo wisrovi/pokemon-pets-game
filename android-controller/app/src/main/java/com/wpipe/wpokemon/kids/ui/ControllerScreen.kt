@@ -82,13 +82,26 @@ fun ControllerScreen(
         label = "winnerHop"
     )
 
-    // Vibrate when ultimate becomes ready
+    // Vibrate when ultimate becomes ready, when taking damage, or on victory
     var prevUltReady by remember { mutableStateOf(false) }
+    var prevHp by remember { mutableIntStateOf(hp) }
     LaunchedEffect(ultReady) {
         if (ultReady && !prevUltReady) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         prevUltReady = ultReady
+    }
+    LaunchedEffect(hp) {
+        if (hp < prevHp && arenaState.phase == "fighting") {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        prevHp = hp
+    }
+    LaunchedEffect(arenaState.phase, arenaState.winnerId) {
+        if (arenaState.phase == "ended" && arenaState.winnerId == myPlayerId) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            try { toneGen?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 180) } catch (_: Exception) {}
+        }
     }
 
     Box(
@@ -286,6 +299,23 @@ fun ControllerScreen(
                     .background(Color(0xBB000000)),
                 contentAlignment = Alignment.Center
             ) {
+                if (arenaState.winnerId == myPlayerId) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val cols = listOf(Color(0xFFFACC15), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFFF472B6), Color.White)
+                        for (i in 0 until 24) {
+                            val angle = (i * 15f + (winnerHop * -4f)) * (Math.PI / 180.0)
+                            val radius = (size.minDimension * 0.28f) + (i % 4) * 38f
+                            drawCircle(
+                                color = cols[i % cols.size].copy(alpha = 0.75f),
+                                radius = 7f + (i % 3) * 3f,
+                                center = Offset(
+                                    x = size.width / 2f + kotlin.math.cos(angle).toFloat() * radius,
+                                    y = size.height / 2f + kotlin.math.sin(angle).toFloat() * radius
+                                )
+                            )
+                        }
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = Color(0xFF1E293B),
