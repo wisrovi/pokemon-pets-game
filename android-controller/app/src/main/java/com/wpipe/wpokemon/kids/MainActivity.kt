@@ -169,7 +169,8 @@ class MainActivity : ComponentActivity() {
                         },
                         onWakeBoss = { mobileHost.wakeBoss() },
                         onSpawnBot = { mobileHost.spawnBot() },
-                        onResetRound = { mobileHost.resetRound() }
+                        onResetRound = { mobileHost.resetRound() },
+                        onToggleAutoAim = { mobileHost.toggleAutoAim() }
                     )
                 } else if (!inArena) {
                     LobbyScreen(
