@@ -183,6 +183,15 @@ fun LobbyScreen(
                 }
             }
 
+            // Kid-Friendly Controls & Mounds Legend
+            Text(
+                text = "🎮 Joystick: Mover  •  ⚔ Atacar  •  ⛏ Excavar (💚Curar ❤️Evol. 🧡Furia)  •  ⚡ ¡Súper 100%!",
+                color = Color(0xFF94A3B8),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+
             // Bottom: Kid Name + Giant Play Button
             Row(
                 modifier = Modifier.fillMaxWidth(),
