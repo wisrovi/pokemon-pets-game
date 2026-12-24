@@ -959,6 +959,9 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
                 if (!p.isUlt) toRemove.add(p)
                 continue
             }
+            if (mode == "boss" && bossAwake && p.ownerId != "boss") {
+                continue // Co-op Boss Raid: no friendly fire between kids!
+            }
             for (t in players.values) {
                 if (t.id == p.ownerId || t.state == "ko" || t.state == "respawning") continue
                 if (hypot(t.x - p.x, t.y - p.y) <= 44.0) {
