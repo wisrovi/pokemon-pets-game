@@ -954,12 +954,13 @@ fun MobileArenaScreen(
         }
 
         // Bottom-left Live Mini Scoreboard during battle / TV Hint Bar in warm_up
+        val bottomPad = if (themeIndex == 3) safePad + 28.dp else safePad
         if (snapshot.phase == "fighting" && snapshot.players.isNotEmpty()) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(safePad)
+                    .padding(start = safePad, end = safePad, bottom = bottomPad)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xAA0F172A))
                     .border(1.dp, Color(0xFF334155), RoundedCornerShape(12.dp))
@@ -978,7 +979,7 @@ fun MobileArenaScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(safePad)
+                    .padding(start = safePad, end = safePad, bottom = bottomPad)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xAA0F172A))
                     .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(12.dp))
@@ -1002,7 +1003,7 @@ fun MobileArenaScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = safePad)
+                    .padding(bottom = bottomPad)
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xCC0F172A))
                     .border(1.5.dp, if (snapshot.boss.enraged) Color(0xFFEF4444) else Color(0xFFA855F7), RoundedCornerShape(14.dp))
