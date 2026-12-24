@@ -624,7 +624,7 @@ class MobileArenaHost(private val hostName: String = "Mobile Arena") {
         val (aimX, aimY) = findBestAimVector(f)
         f.facingX = aimX
         f.facingY = aimY
-        f.attackCd = 0.35
+        f.attackCd = if (f.isBot) 1.15 else 0.35
         projectiles.add(
             MobileProjectile(
                 ownerId = f.id,
