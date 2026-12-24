@@ -514,12 +514,21 @@ fun MobileArenaScreen(
                     size = Size(56f * bScale * hs, 16f * bScale * hs)
                 )
                 val auraCol = if (snapshot.boss.enraged) Color(0xFFEF4444) else if (snapshot.boss.flowerActive) Color(0xFFF97316) else Color(0xFFA855F7)
+                val auraR = (38f * bScale + sin(elapsed * 10f) * 5f) * hs
                 drawCircle(
                     color = auraCol.copy(alpha = 0.75f),
-                    radius = (38f * bScale + sin(elapsed * 10f) * 5f) * hs,
+                    radius = auraR,
                     center = bp,
                     style = Stroke(3.5f * hs)
                 )
+                if (snapshot.autoAimEnabled) {
+                    drawCircle(
+                        color = Color(0xFF22C55E).copy(alpha = 0.55f),
+                        radius = auraR + 10f * hs,
+                        center = bp,
+                        style = Stroke(2f * hs)
+                    )
+                }
             }
 
             // 6. Projectiles with glow halo + Ultimate comet tail
@@ -884,6 +893,36 @@ fun MobileArenaScreen(
                     color = Color(0xFFBAE6FD),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Epic Centered Co-op Boss Raid HP Bar
+        if (snapshot.mode == "boss" && snapshot.boss.active && snapshot.boss.awake && snapshot.phase == "fighting") {
+            val bMax = snapshot.boss.maxHp.coerceAtLeast(1)
+            val bPct = (snapshot.boss.hp.toFloat() / bMax.toFloat()).coerceIn(0f, 1f)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = safePad)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xCC0F172A))
+                    .border(1.5.dp, if (snapshot.boss.enraged) Color(0xFFEF4444) else Color(0xFFA855F7), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "👹 ${snapshot.boss.specie.uppercase()}  •  ${snapshot.boss.hp} / $bMax HP",
+                    color = if (snapshot.boss.enraged) Color(0xFFFCA5A5) else Color(0xFFE9D5FF),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Spacer(Modifier.height(3.dp))
+                LinearProgressIndicator(
+                    progress = { bPct },
+                    color = if (snapshot.boss.enraged) Color(0xFFEF4444) else Color(0xFFA855F7),
+                    trackColor = Color(0xFF1E293B),
+                    modifier = Modifier.width(if (isTv) 280.dp else 200.dp).height(7.dp).clip(RoundedCornerShape(4.dp))
                 )
             }
         }
