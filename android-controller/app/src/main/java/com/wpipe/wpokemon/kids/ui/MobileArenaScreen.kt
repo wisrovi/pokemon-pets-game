@@ -188,7 +188,8 @@ fun MobileArenaScreen(
     onStopHost: () -> Unit,
     onWakeBoss: () -> Unit = {},
     onSpawnBot: () -> Unit = {},
-    onResetRound: () -> Unit = {}
+    onResetRound: () -> Unit = {},
+    onToggleAutoAim: () -> Unit = {}
 ) {
     val view = LocalView.current
     DisposableEffect(view) {
@@ -388,11 +389,6 @@ fun MobileArenaScreen(
                 center = center,
                 style = Stroke(width = 2.5f * fitScale)
             )
-            if (snapshot.magnetActive) {
-                val mPulse = (34f + sin(elapsed * 8f) * 10f) * fitScale
-                drawCircle(Color(0xFFA855F7).copy(alpha = 0.55f), mPulse, center, style = Stroke(2.5f * fitScale))
-                drawCircle(Color(0xFFC084FC).copy(alpha = 0.35f), mPulse * 1.6f, center, style = Stroke(1.8f * fitScale))
-            }
 
             // 1. 4 Color-Coded Dirt Mounds
             for (m in snapshot.mounds) {
@@ -930,6 +926,12 @@ fun MobileArenaScreen(
                 )
                 TvFocusableArenaButton(if (compactHud) "🏠" else "🏠 Wake", Color(0xFF9333EA), compactHud, onWakeBoss)
                 TvFocusableArenaButton(if (compactHud) "🤖" else "🤖 +Bot", Color(0xFF0D9488), compactHud, onSpawnBot)
+                TvFocusableArenaButton(
+                    text = if (snapshot.autoAimEnabled) (if (compactHud) "🎯" else "🎯 Auto") else (if (compactHud) "✋" else "🎯 Manual"),
+                    containerColor = if (snapshot.autoAimEnabled) Color(0xFF16A34A) else Color(0xFF475569),
+                    compact = compactHud,
+                    onClick = onToggleAutoAim
+                )
                 TvFocusableArenaButton(if (compactHud) "🎨" else themeNames[themeIndex], Color(0xFF334155), compactHud) { themeIndex = (themeIndex + 1) % themeNames.size }
                 TvFocusableArenaButton(if (audioEnabled) "🔊" else "🔇", Color(0xFF334155), compactHud) { audioEnabled = !audioEnabled }
                 TvFocusableArenaButton(if (compactHud) "📡" else "📡 IP", Color(0xFF334155), compactHud) { showIpCard = !showIpCard }
