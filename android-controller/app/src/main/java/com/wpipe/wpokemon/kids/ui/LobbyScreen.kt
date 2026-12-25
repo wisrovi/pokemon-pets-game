@@ -47,6 +47,14 @@ fun LobbyScreen(
     onStartMobileArena: () -> Unit
 ) {
     var showSettings by remember { mutableStateOf(false) }
+    var lockedHint by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(lockedHint) {
+        if (lockedHint != null) {
+            kotlinx.coroutines.delay(2500L)
+            lockedHint = null
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -159,7 +167,14 @@ fun LobbyScreen(
                                 shape = RoundedCornerShape(18.dp)
                             )
                             .alpha(if (unlocked) 1f else 0.45f)
-                            .clickable(enabled = unlocked) { onSelectSpecie(hero.specie) }
+                            .clickable {
+                                if (unlocked) {
+                                    lockedHint = null
+                                    onSelectSpecie(hero.specie)
+                                } else {
+                                    lockedHint = "🔒 ¡Juega y gana combates para desbloquear a ${hero.displayName}!"
+                                }
+                            }
                             .padding(8.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -184,12 +199,12 @@ fun LobbyScreen(
                 }
             }
 
-            // Kid-Friendly Controls & Mounds Legend
+            // Kid-Friendly Controls & Mounds Legend (or Locked Hero Hint)
             Text(
-                text = "🎮 Joystick: Mover  •  ⚔ Atacar  •  ⛏ Excavar (💚Curar ❤️Evol. 🧡Furia)  •  ⚡ ¡Súper 100%!",
-                color = Color(0xFF94A3B8),
+                text = lockedHint ?: "🎮 Joystick: Mover  •  ⚔ Atacar  •  ⛏ Excavar (💚Curar ❤️Evol. 🧡Furia)  •  ⚡ ¡Súper 100%!",
+                color = if (lockedHint != null) Color(0xFFFACC15) else Color(0xFF94A3B8),
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (lockedHint != null) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1
             )
 
