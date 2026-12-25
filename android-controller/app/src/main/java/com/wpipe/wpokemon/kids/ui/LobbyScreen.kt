@@ -38,6 +38,7 @@ fun LobbyScreen(
     wins: Int,
     discoveredHost: DiscoveredHost?,
     searchingHost: Boolean,
+    isConnecting: Boolean = false,
     lastError: String = "",
     hostOverride: String,
     onHostOverrideChange: (String) -> Unit,
@@ -227,6 +228,7 @@ fun LobbyScreen(
                 if (discoveredHost != null) {
                     Button(
                         onClick = onEnterArena,
+                        enabled = !isConnecting,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier
@@ -240,7 +242,7 @@ fun LobbyScreen(
                             )
                     ) {
                         Text(
-                            text = "⚔ ¡ENTRAR A PELEAR!",
+                            text = if (isConnecting) "⏳ CONECTANDO..." else "⚔ ¡ENTRAR A PELEAR!",
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
