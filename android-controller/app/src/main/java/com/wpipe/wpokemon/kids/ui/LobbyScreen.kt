@@ -56,7 +56,7 @@ fun LobbyScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -64,8 +64,14 @@ fun LobbyScreen(
                     listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
                 )
             )
-            .padding(16.dp)
+            .padding(12.dp)
     ) {
+        val compactLobby = maxWidth < 720.dp || maxHeight < 420.dp
+        val titleSp = if (compactLobby) 16.sp else 22.sp
+        val cardW = if (compactLobby) 104.dp else 122.dp
+        val cardH = if (compactLobby) 122.dp else 148.dp
+        val avatarSize = if (compactLobby) 54.dp else 72.dp
+        val hostPillMaxLines = 1
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             // Top bar: Title + Host Status + Settings Gear
             Row(
@@ -73,23 +79,25 @@ fun LobbyScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compactLobby) 6.dp else 12.dp)) {
                     Text(
-                        text = "⚡ wPokemon Kids Arena",
+                        text = if (compactLobby) "⚡ wPokemon Kids" else "⚡ wPokemon Kids Arena",
                         color = Color(0xFFFACC15),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontSize = titleSp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
                     )
                     Surface(
                         color = Color(0xFF334155),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
-                            text = "🏆 $wins   ⭐ ${unlockedSpecies.size}/${HeroCatalog.heroes.size}",
+                            text = "🏆 $wins  ⭐ ${unlockedSpecies.size}/${HeroCatalog.heroes.size}",
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = if (compactLobby) 11.sp else 13.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = if (compactLobby) 8.dp else 12.dp, vertical = 5.dp)
                         )
                     }
                 }
@@ -109,9 +117,10 @@ fun LobbyScreen(
                         Text(
                             text = hostLabel,
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = if (compactLobby) 11.sp else 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            maxLines = hostPillMaxLines,
+                            modifier = Modifier.padding(horizontal = if (compactLobby) 8.dp else 12.dp, vertical = 5.dp)
                         )
                     }
 
@@ -156,8 +165,8 @@ fun LobbyScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .width(122.dp)
-                            .height(148.dp)
+                            .width(cardW)
+                            .height(cardH)
                             .scale(cardScale)
                             .clip(RoundedCornerShape(18.dp))
                             .background(if (isSelected) Color(0xFF1E3A8A) else Color(0xFF1E293B))
@@ -179,7 +188,7 @@ fun LobbyScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            SpriteAvatar(specie = hero.specie, modifier = Modifier.size(72.dp))
+                            SpriteAvatar(specie = hero.specie, modifier = Modifier.size(avatarSize))
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = if (unlocked) hero.displayName else "🔒 ${hero.displayName}",
