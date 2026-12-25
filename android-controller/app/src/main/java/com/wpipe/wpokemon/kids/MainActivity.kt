@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                                 lastDisconnectReason = ""
                                 lanClient.joinArena(
                                     playerId = store.playerId,
-                                    playerName = playerName,
+                                    playerName = playerName.trim().ifBlank { hero.displayName },
                                     specie = hero.specie,
                                     element = hero.element
                                 )
@@ -199,6 +199,7 @@ class MainActivity : ComponentActivity() {
                         wins = wins,
                         discoveredHost = discoveredHost,
                         searchingHost = searchingHost,
+                        isConnecting = isConnecting,
                         lastError = lastDisconnectReason,
                         hostOverride = hostOverride,
                         onHostOverrideChange = {
@@ -219,9 +220,10 @@ class MainActivity : ComponentActivity() {
                     ControllerScreen(
                         myPlayerId = store.playerId,
                         mySpecie = selectedSpecie,
-                        myName = playerName,
+                        myName = playerName.trim().ifBlank { HeroCatalog.findBySpecie(selectedSpecie).displayName },
                         arenaState = arenaState,
                         newlyUnlockedSpecie = newlyUnlockedSpecie,
+                        isReconnecting = reconnectAttempts > 0,
                         onMove = { dx, dy, force -> lanClient.sendMove(store.playerId, dx, dy, force) },
                         onAttack = { lanClient.sendAttack(store.playerId) },
                         onUltimate = { lanClient.sendUltimate(store.playerId) },
