@@ -37,6 +37,7 @@ fun ControllerScreen(
     myName: String,
     arenaState: ArenaStateView,
     newlyUnlockedSpecie: String?,
+    isReconnecting: Boolean = false,
     onMove: (Float, Float, Boolean) -> Unit,
     onAttack: () -> Unit,
     onUltimate: () -> Unit,
@@ -162,8 +163,8 @@ fun ControllerScreen(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = phaseText,
-                        color = if (arenaState.mode == "boss") Color(0xFFE9D5FF) else Color(0xFFFACC15),
+                        text = if (isReconnecting) "🔄 Reconectando..." else phaseText,
+                        color = if (isReconnecting) Color(0xFFFCA5A5) else if (arenaState.mode == "boss") Color(0xFFE9D5FF) else Color(0xFFFACC15),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp
                     )
