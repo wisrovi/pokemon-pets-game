@@ -195,99 +195,112 @@ fun ControllerScreen(
                 }
             }
 
-            // Main Controls: Left Joystick | Right Attack & Ultimate
-            Row(
+            // Main Controls: Left Joystick | Right Attack & Ultimate (responsive for small phones & tablets)
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(top = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(top = 10.dp)
             ) {
-                // Virtual Joystick
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    VirtualJoystick(
-                        onMove = { dx, dy, force -> onMove(dx, dy, force) }
-                    )
-                }
+                val compactCtrl = maxWidth < 680.dp || maxHeight < 280.dp
+                val joySize = if (compactCtrl) 172.dp else 220.dp
+                val atkSize = if (compactCtrl) 104.dp else 132.dp
+                val ultSize = if (compactCtrl) 112.dp else 142.dp
+                val btnIconSp = if (compactCtrl) 28.sp else 34.sp
+                val ultIconSp = if (compactCtrl) 30.sp else 36.sp
+                val btnTextSp = if (compactCtrl) 13.sp else 15.sp
 
-                // Action Buttons
                 Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
+                    modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Dynamic Basic Attack / Excavate Button
-                    val actionBg = when (nearMoundKind) {
-                        "green" -> Color(0xFF16A34A)
-                        "red" -> Color(0xFFDC2626)
-                        "brown" -> Color(0xFFB45309)
-                        else -> Color(0xFFEA580C)
-                    }
-                    val actionIcon = if (nearMoundKind.isNotEmpty()) "⛏" else "⚔"
-                    val actionLabel = when (nearMoundKind) {
-                        "green" -> "CURAR"
-                        "red" -> "EVOL."
-                        "brown" -> "FURIA"
-                        else -> "ATACAR"
-                    }
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 45) } catch (_: Exception) {}
-                            onAttack()
-                        },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = actionBg),
+                    // Virtual Joystick
+                    Box(
                         modifier = Modifier
-                            .size(132.dp)
-                            .border(4.dp, Color(0xFFFED7AA), CircleShape)
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(actionIcon, fontSize = 34.sp)
-                            Text(actionLabel, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                        }
+                        VirtualJoystick(
+                            sizeDp = joySize,
+                            onMove = { dx, dy, force -> onMove(dx, dy, force) }
+                        )
                     }
 
-                    // Ultimate / Rage Button (Pulses golden when 100% ready!)
-                    Button(
-                        onClick = {
-                            if (ultReady) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP2, 95) } catch (_: Exception) {}
-                                onUltimate()
-                            }
-                        },
-                        enabled = ultReady,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFEAB308),
-                            disabledContainerColor = Color(0xFF334155)
-                        ),
+                    // Action Buttons
+                    Row(
                         modifier = Modifier
-                            .size(142.dp)
-                            .scale(if (ultReady) ultPulse else 1.0f)
-                            .border(
-                                width = if (ultReady) 5.dp else 2.dp,
-                                color = if (ultReady) Color.White else Color(0xFF64748B),
-                                shape = CircleShape
-                            )
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("⚡", fontSize = 36.sp)
-                            Text(
-                                text = if (ultReady) "¡SÚPER!" else "FURIA $rage%",
-                                color = if (ultReady) Color(0xFF0F172A) else Color(0xFFCBD5E1),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp
-                            )
+                        // Dynamic Basic Attack / Excavate Button
+                        val actionBg = when (nearMoundKind) {
+                            "green" -> Color(0xFF16A34A)
+                            "red" -> Color(0xFFDC2626)
+                            "brown" -> Color(0xFFB45309)
+                            else -> Color(0xFFEA580C)
+                        }
+                        val actionIcon = if (nearMoundKind.isNotEmpty()) "⛏" else "⚔"
+                        val actionLabel = when (nearMoundKind) {
+                            "green" -> "CURAR"
+                            "red" -> "EVOL."
+                            "brown" -> "FURIA"
+                            else -> "ATACAR"
+                        }
+                        Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 45) } catch (_: Exception) {}
+                                onAttack()
+                            },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = actionBg),
+                            modifier = Modifier
+                                .size(atkSize)
+                                .border(4.dp, Color(0xFFFED7AA), CircleShape)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(actionIcon, fontSize = btnIconSp)
+                                Text(actionLabel, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = btnTextSp)
+                            }
+                        }
+
+                        // Ultimate / Rage Button (Pulses golden when 100% ready!)
+                        Button(
+                            onClick = {
+                                if (ultReady) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP2, 95) } catch (_: Exception) {}
+                                    onUltimate()
+                                }
+                            },
+                            enabled = ultReady,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFEAB308),
+                                disabledContainerColor = Color(0xFF334155)
+                            ),
+                            modifier = Modifier
+                                .size(ultSize)
+                                .scale(if (ultReady) ultPulse else 1.0f)
+                                .border(
+                                    width = if (ultReady) 5.dp else 2.dp,
+                                    color = if (ultReady) Color.White else Color(0xFF64748B),
+                                    shape = CircleShape
+                                )
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("⚡", fontSize = ultIconSp)
+                                Text(
+                                    text = if (ultReady) "¡SÚPER!" else "FURIA $rage%",
+                                    color = if (ultReady) Color(0xFF0F172A) else Color(0xFFCBD5E1),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = btnTextSp
+                                )
+                            }
                         }
                     }
                 }
@@ -374,6 +387,7 @@ fun ControllerScreen(
 
 @Composable
 fun VirtualJoystick(
+    sizeDp: androidx.compose.ui.unit.Dp = 220.dp,
     onMove: (Float, Float, Boolean) -> Unit
 ) {
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
@@ -381,7 +395,7 @@ fun VirtualJoystick(
 
     Box(
         modifier = Modifier
-            .size(220.dp)
+            .size(sizeDp)
             .clip(CircleShape)
             .background(Color(0xFF0F172A).copy(alpha = 0.7f))
             .border(3.dp, Color(0xFF38BDF8).copy(alpha = 0.7f), CircleShape)
